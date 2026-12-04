@@ -432,9 +432,10 @@ function bagState(T, b, today){
 
 /* ---------- Pro ---------- */
 var SITE = 'https://samsbench.com/feeder-order/';
-var CHECKOUT_PLAN = '';        // lifetime plan, filled in when the Whop product exists
-var CHECKOUT_REDIRECT = '';    // lifetime checkout that returns to SITE?bought=1#proSec
-var CHECKOUT_YEAR = '';        // yearly plan checkout
+/* Whop product prod_dZLXmgkfe4wwK (12-04, suggested prices, awaiting user review): $19 once or $9 a year. ?a=<affiliate> uses the plan links. */
+var CHECKOUT_PLAN = 'plan_f1hHuzjmn66aA', CHECKOUT_PLAN_YEAR = 'plan_n0EemH0baOlz6';
+var CHECKOUT_REDIRECT = 'https://whop.com/checkout/ch_ssvOC3ASyphZQa6/';   // lifetime, returns to SITE?bought=1#proSec
+var CHECKOUT_YEAR = 'https://whop.com/checkout/ch_S9RX11gn9jpO7hg/';       // yearly, same return
 var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
 var APP_KEY = 'feeder-order';
 var PRICE = '$19', PRICE_YEAR = '$9';
@@ -450,10 +451,15 @@ function affCode(){
   return a;
 }
 function buyUrl(year){
-  var a = affCode(), plan = year ? '' : CHECKOUT_PLAN;
-  if(year) return CHECKOUT_YEAR || '';
+  var a = affCode(), plan = year ? CHECKOUT_PLAN_YEAR : CHECKOUT_PLAN, ch = year ? CHECKOUT_YEAR : CHECKOUT_REDIRECT;
   if(!plan) return '';
-  return a ? 'https://whop.com/checkout/' + plan + '?a=' + encodeURIComponent(a) : (CHECKOUT_REDIRECT || 'https://whop.com/checkout/' + plan);
+  return a ? 'https://whop.com/checkout/' + plan + '?a=' + encodeURIComponent(a) : (ch || 'https://whop.com/checkout/' + plan);
+}
+/* a Pro unlocked by email is checked again every 30 days, so a yearly plan that was cancelled stops; a failed check changes nothing */
+function recheckPro(){
+  if(!PRO.key || PRO.key.indexOf('gift:') === 0 || PRO.key.indexOf('@') < 0) return;
+  if(Date.now() - (+PRO.checked || 0) < 30 * 864e5) return;
+  verifyLicense(PRO.key).then(function(j){ if(j.valid){ PRO.checked = Date.now(); PRO.kind = j.kind || PRO.kind; lsSet(PROKEY, PRO); } else { PRO = {key:'', kind:''}; lsSet(PROKEY, PRO); renderAll(); } }, function(){});
 }
 function checkGift(code){
   var c = String(code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').replace(/^-+|-+$/g, '');
@@ -831,7 +837,7 @@ function unlock(){
     return;
   }
   verifyLicense(k).then(function(j){ btn.disabled = false;
-    if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
+    if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; PRO.checked = Date.now(); lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
     else { track('unlock-fail'); gcCount('unlock-fail-email'); note.textContent = 'No Pro purchase found for that email. Use the email on your Whop receipt; if it still fails, reply to the receipt and we will sort it out.'; }
   }, function(){ btn.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
 }
@@ -843,7 +849,7 @@ if('IntersectionObserver' in window){
 window.addEventListener('storage', function(e){ if(e.key === KEY && !S.example){ if(load()) renderAll(); } else if(e.key === PROKEY){ loadPro(); renderAll(); } });
 
 /* ---------- boot ---------- */
-loadPro(); affCode();
+loadPro(); affCode(); recheckPro();
 var had = load();
 var lastSeen = +lsGet('fo.seen', 0); lsSet('fo.seen', Date.now());
 if(had && S.eaters.some(eaterOk)){ started = true; ONCE['tool-start'] = 1; if(lastSeen && Date.now() - lastSeen > 6 * 3600e3) trackOnce('return-visit'); }
