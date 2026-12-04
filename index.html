@@ -178,7 +178,8 @@ footer p{margin:6px 0}
 @media (max-width:520px){
   .eater{grid-template-columns:1fr 1fr}
   .eater .sz{grid-column:1 / -1}
-  .rw{grid-template-columns:1fr auto;}
+  .rw{grid-template-columns:minmax(0,1fr) minmax(0,auto);}
+  .rw .d{white-space:normal;text-align:right}
   .rw .bar{grid-column:1 / -1;order:3}
   table.pt thead{display:none}
   table.pt tr{display:block;border-bottom:2px solid var(--steel);padding:6px 0}
