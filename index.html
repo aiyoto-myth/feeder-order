@@ -641,7 +641,7 @@ function fmtRate(r){ var m = r * MONTH; return (m >= 10 ? Math.round(m) : Math.r
 /* ---------- render: freezer ---------- */
 function bagAge(b, st, t){
   var age = daysBetween(b.date, t), lim = Math.round(S.limit * MONTH), mo = Math.round(age / MONTH * 10) / 10;
-  return age < 0 ? 'Date is in the future' : st === 'old' ? mo + ' months old: past your ' + months(S.limit) + ' limit, not counted' : st === 'first' ? 'Use this bag first'
+  return age < 0 ? 'Date is in the future' : st === 'old' ? mo + ' months old: past your ' + S.limit + '-month limit, not counted' : st === 'first' ? 'Use this bag first'
     : age === 0 ? 'Arrived today' : age < 45 ? age + ' ' + plural(age, 'day') + ' in the freezer' : mo + ' months in, ' + Math.max(0, lim - age) + ' days to the limit';
 }
 function renderBags(){
@@ -745,7 +745,7 @@ function renderOrder(){
   if(P.any){
     h += '<div class="tot"><span>Feeders</span><span>' + (P.priced ? money(P.sub) : 'some prices missing') + '</span><span>Shipping' + (P.freeAt > 0 ? ' (free over ' + money(P.freeAt) + ')' : '') + '</span><span>' + (P.ship ? money(P.ship) : P.freeAt > 0 && P.priced ? 'free' : money(0)) + '</span>'
       + (P.priced ? '<span class="big">Total</span><span class="big">' + money(P.total) + '</span>' : '') + '</div>';
-    if(P.tip && !P.tip.none) h += '<div class="tip good">Order <b>' + P.tip.n + ' more ' + esc(sizePl(P.tip.k)) + '</b> (' + P.tip.count + ' in all: ' + P.tip.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ') + ') and shipping is free. That\'s ' + money(P.tip.add) + ' more now on feeders you\'d buy later anyway, instead of ' + money(P.tip.saves) + ' shipping; they\'d be eaten by ' + nice(P.tip.useBy, true) + ', inside your ' + months(S.limit) + ' limit.<br><button class="btn small" type="button" data-act="takeTip">Add them to the order</button></div>';
+    if(P.tip && !P.tip.none) h += '<div class="tip good">Order <b>' + P.tip.n + ' more ' + esc(sizePl(P.tip.k)) + '</b> (' + P.tip.count + ' in all: ' + P.tip.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ') + ') and shipping is free. That\'s ' + money(P.tip.add) + ' more now on feeders you\'d buy later anyway, instead of ' + money(P.tip.saves) + ' shipping; they\'d be eaten by ' + nice(P.tip.useBy, true) + ', inside your ' + S.limit + '-month limit.<br><button class="btn small" type="button" data-act="takeTip">Add them to the order</button></div>';
     else if(P.tip && P.tip.none) h += '<div class="tip warn">You\'re ' + money(P.tip.gap) + ' short of free shipping. Topping up any one size that far would leave food in the freezer past ' + months(S.limit) + '.</div>';
   } else h += '<div class="tip good">Nothing to order: ' + (live.length ? 'the freezer and the orders on their way cover' : 'the freezer covers') + ' every feeding through ' + nice(until, true) + '.</div>';
   P.short.forEach(function(r){ h += '<div class="tip bad"><b>' + esc(sizePl(r.k)) + ':</b> ' + (r.left === 0 ? 'not enough for the next feeding' : 'short on ' + nice(addDays(t, r.left))) + '; an order takes about ' + P.lead + ' ' + plural(P.lead, 'day') + ' to arrive.</div>'; });
