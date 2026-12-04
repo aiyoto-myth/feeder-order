@@ -125,6 +125,7 @@ table.ord .why{font-size:13px;display:block;color:var(--red);font-weight:600}
 .tip.bad{background:var(--red-bg);border-color:var(--red)}
 .tip .btn{margin-top:6px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.actions[hidden]{display:none}
 .costs{margin-top:16px}
 .costs table{width:100%;border-collapse:collapse;font-size:15px}
 .costs th{text-align:left;font-size:13px;border-bottom:2px solid var(--ink2);padding:4px 6px}
@@ -136,6 +137,8 @@ table.ord .why{font-size:13px;display:block;color:var(--red);font-weight:600}
 .cmp tr.best td{background:var(--green-bg);font-weight:700}
 .empty{border:2px dashed var(--steel);border-radius:8px;padding:14px;font-size:15px}
 .pend{background:var(--amber-bg);border:2px solid var(--amber);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:15px}
+.pend.late{background:var(--red-bg);border-color:var(--red)}
+.pend .actions{margin-top:8px}
 .eater.off{opacity:1;border-style:dashed;background:#eef1f3}
 
 /* pro + share */
@@ -239,7 +242,7 @@ footer p{margin:6px 0}
     <div class="slipwrap">
       <div><div id="slip"></div>
         <div class="actions" id="ordActs" hidden><button class="btn dark" type="button" data-act="copyOrder">Copy the order</button><button class="btn" type="button" data-act="printOrder">Print</button><button class="btn" type="button" data-act="placed">I placed this order</button></div>
-        <div class="actions" id="pendActs" hidden><button class="btn dark" type="button" data-act="received">The order arrived: put it in the freezer</button><button class="btn" type="button" data-act="cancelPending">I didn't order it after all</button></div></div>
+</div>
       <div class="settings">
         <div><label class="f" for="setWeeks">This order should last (weeks)</label><input type="number" id="setWeeks" min="1" max="52" step="1"></div>
         <div><label class="f" for="setSpare">Days of spare on top</label><input type="number" id="setSpare" min="0" max="120" step="1"></div>
@@ -276,7 +279,7 @@ function setHTML(el, h){ if(el.__h !== h){ el.innerHTML = h; el.__h = h; } }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
-function num(v, d){ var t = String(v == null ? '' : v).replace(/[$\s]/g, ''); t = /^\d+,\d{1,2}$/.test(t) ? t.replace(',', '.') : t.replace(/,/g, ''); var n = parseFloat(t); return isFinite(n) ? n : d; }
+function num(v, d){ var t = String(v == null ? '' : v).replace(/[^0-9.,-]/g, ''); t = /^\d+,\d{1,2}$/.test(t) ? t.replace(',', '.') : t.replace(/,/g, ''); var n = parseFloat(t); return isFinite(n) ? n : d; }
 var CURS = ['$', '£', '€', 'A$', 'C$', 'NZ$'];
 function money(n){ return (CURS.indexOf(S && S.cur) >= 0 ? S.cur : '$') + (Math.round(n * 100) / 100).toFixed(2); }
 function plural(n, a, b){ return n === 1 ? a : (b || a + 's'); }
@@ -288,7 +291,7 @@ function dnum(s){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); ret
 function dstr(n){ var d = new Date(n * 864e5); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
 function addDays(s, k){ return dstr(dnum(s) + k); }
 function daysBetween(a, b){ return dnum(b) - dnum(a); }
-function nice(s, yr){ var n = dnum(s); if(!isFinite(n)) return ''; var o = {month:'short', day:'numeric', timeZone:'UTC'}; if(yr) o.year = 'numeric'; return new Date(n * 864e5).toLocaleDateString('en-US', o); }
+function nice(s, yr){ var n = dnum(s); if(!isFinite(n)) return ''; var o = {month:'short', day:'numeric', timeZone:'UTC'}; if(yr || String(s).slice(0, 4) !== todayStr().slice(0, 4)) o.year = 'numeric'; return new Date(n * 864e5).toLocaleDateString('en-US', o); }
 var MONTH = 30.44;
 
 /* ---------- prey sizes ---------- */
@@ -303,11 +306,11 @@ function sizeName(k, S){ /* the spelling the keeper used first */
 }
 
 /* ---------- state ---------- */
-var KEY = 'fo.v1', PROKEY = 'fo.pro', FREE_EATERS = 4, FREE_SUPS = 1, MAX_SUPS = 3;
+var KEY = 'fo.v1', PROKEY = 'fo.pro', FREE_EATERS = 4, FREE_SUPS = 1, MAX_SUPS = 3, MAXN = 5000, MAXPACK = 2000, OVERDUE = 21;
 var uid = 0; function nid(p){ uid++; return p + Date.now().toString(36).slice(-4) + uid; }
 function blankEater(){ return {id:nid('e'), name:'', n:1, size:'', per:1, every:7, up:'', upOn:'', lastFed:''}; }
 function blankSup(){ return {id:nid('s'), name:'', ship:'', freeAt:'', days:3, prices:{}}; }
-function blank(){ return {v:1, eaters:[blankEater()], bags:[], sups:[blankSup()], weeks:12, spare:14, limit:6, cur:'$', pending:null, example:false}; }
+function blank(){ return {v:1, eaters:[blankEater()], bags:[], sups:[blankSup()], weeks:12, spare:14, limit:6, cur:'$', orders:[], example:false}; }
 var S = blank();
 function okDate(s){ return typeof s === 'string' && dnum(s) === dnum(s); }
 function tidy(o){
@@ -316,24 +319,24 @@ function tidy(o){
   if(!Array.isArray(T.eaters)) T.eaters = []; if(!Array.isArray(T.bags)) T.bags = []; if(!Array.isArray(T.sups)) T.sups = [];
   T.eaters = T.eaters.filter(function(e){ return e && typeof e === 'object'; }).map(function(e){ var x = Object.assign(blankEater(), e);
     x.id = String(x.id || nid('e')); ['name', 'size', 'up'].forEach(function(f){ x[f] = String(x[f] == null ? '' : x[f]).slice(0, 60); });
-    x.n = Math.max(0, Math.round(num(x.n, 0))); x.per = Math.max(0, Math.round(num(x.per, 1))); x.every = Math.max(1, Math.round(num(x.every, 7)));
+    x.n = Math.min(MAXN, Math.max(0, Math.round(num(x.n, 0)))); x.per = Math.min(50, Math.max(0, Math.round(num(x.per, 1)))); x.every = Math.min(365, Math.max(1, Math.round(num(x.every, 7))));
     if(!okDate(x.upOn)) x.upOn = ''; if(!okDate(x.lastFed)) x.lastFed = ''; return x; });
-  T.bags = T.bags.filter(function(b){ return b && typeof b === 'object'; }).map(function(b){ return {id:String(b.id || nid('b')), size:String(b.size || '').slice(0, 60), qty:Math.max(0, Math.round(num(b.qty, 0))), date:okDate(b.date) ? b.date : todayStr()}; });
+  T.bags = T.bags.filter(function(b){ return b && typeof b === 'object'; }).map(function(b){ return {id:String(b.id || nid('b')), size:String(b.size || '').slice(0, 60), qty:Math.min(1e5, Math.max(0, Math.round(num(b.qty, 0)))), date:okDate(b.date) ? b.date : todayStr()}; });
   T.sups = T.sups.filter(function(s){ return s && typeof s === 'object'; }).map(function(s){
     var x = Object.assign(blankSup(), s), pr = {}; x.id = String(x.id || nid('s'));
     ['name', 'ship', 'freeAt'].forEach(function(f){ x[f] = String(x[f] == null ? '' : x[f]).slice(0, 60); }); x.days = clampInt(x.days, 0, 30, 3);
     if(x.prices && typeof x.prices === 'object') Object.keys(x.prices).forEach(function(k){ var a = x.prices[k]; if(!Array.isArray(a)) return;
-      pr[k] = a.filter(function(t){ return t && typeof t === 'object'; }).slice(0, 3).map(function(t){ return {n:t.n === '' || t.n == null ? '' : Math.max(1, Math.round(num(t.n, 1))), p:String(t.p == null ? '' : t.p).replace(/[^0-9.,]/g, '')}; }); });
+      pr[k] = a.filter(function(t){ return t && typeof t === 'object'; }).slice(0, 3).map(function(t){ return {n:t.n === '' || t.n == null ? '' : Math.min(MAXPACK, Math.max(1, Math.round(num(t.n, 1)))), p:String(t.p == null ? '' : t.p).replace(/[^0-9.,]/g, '')}; }); });
     x.prices = pr;
     var ex = {}; if(x.extra && typeof x.extra === 'object') Object.keys(x.extra).forEach(function(k){ var v = Math.round(num(x.extra[k], 0)); if(v > 0) ex[k] = v; }); x.extra = ex;
     return x; });
   if(!T.sups.length) T.sups = [blankSup()];
   T.weeks = clampInt(T.weeks, 1, 52, 12); T.spare = clampInt(T.spare, 0, 120, 14); T.limit = clampInt(T.limit, 1, 24, 6);
-  var p = T.pending;
-  if(p && typeof p === 'object' && okDate(p.date) && p.items && typeof p.items === 'object'){
-    var it = {}; Object.keys(p.items).forEach(function(k){ var v = Math.round(num(p.items[k], 0)); if(v > 0) it[sizeKey(k)] = v; });
-    T.pending = Object.keys(it).length ? {date:p.date, sup:String(p.sup || ''), items:it, total:num(p.total, 0)} : null;
-  } else T.pending = null;
+  var ords = Array.isArray(o.orders) ? o.orders.slice() : []; if(o.pending) ords.push(o.pending);
+  T.orders = ords.filter(function(p){ return p && typeof p === 'object' && okDate(p.date) && p.items && typeof p.items === 'object'; }).map(function(p){
+    var it = {}; Object.keys(p.items).forEach(function(k){ var v = Math.min(1e5, Math.round(num(p.items[k], 0))); if(v > 0) it[sizeKey(k)] = v; });
+    return {id:String(p.id || nid('o')), date:p.date, sup:String(p.sup || '').slice(0, 60), items:it, total:num(p.total, 0)}; }).filter(function(p){ return Object.keys(p.items).length; });
+  delete T.pending;
   if(CURS.indexOf(T.cur) < 0) T.cur = '$';
   T.example = !!o.example;
   return T;
@@ -364,13 +367,24 @@ function stockOf(T, today){ var o = {}; T.bags.forEach(function(b){ var k = size
 function expiredOf(T, today){ var o = {}; T.bags.forEach(function(b){ var k = sizeKey(b.size); if(!k || usable(T, b, today)) return; o[k] = (o[k] || 0) + Math.max(0, Math.round(num(b.qty, 0))); }); return o; }
 function sizesUsed(T){ var o = {}, list = []; function add(s){ var k = sizeKey(s); if(k && !o[k]){ o[k] = 1; list.push(k); } }
   T.eaters.forEach(function(e){ if(eaterOk(e)){ add(e.size); if(sizeKey(e.up) && e.upOn) add(e.up); } }); T.bags.forEach(function(b){ add(b.size); });
-  if(T.pending) Object.keys(T.pending.items).forEach(add); return list; }
-/* days until the first feeding the freezer can't cover in full (0 = the next one); Infinity if it never runs short within 3 years */
-function daysLeft(T, k, today, extra){
-  var st = (stockOf(T, today)[k] || 0) + (extra || 0), used = 0, fs = feeds(T, 0, 1100, today);
-  for(var i = 0; i < fs.length; i++){ if(fs[i].k !== k) continue; used += fs[i].q; if(used > st) return fs[i].d; }
-  return Infinity;
+  (T.orders || []).forEach(function(o){ Object.keys(o.items).forEach(add); }); return list; }
+/* orders on their way count as stock until OVERDUE days after they were placed; after that they ask "did it arrive?" and stop counting */
+function overdue(o, today){ return daysBetween(o.date, today) > OVERDUE; }
+function onOrderOf(T, today){ var it = {}; (T.orders || []).forEach(function(o){ if(overdue(o, today)) return; Object.keys(o.items).forEach(function(k){ it[k] = (it[k] || 0) + o.items[k]; }); }); return it; }
+/* the freezer's bags of one size, eaten oldest first on each feeding day; a bag past the freezer limit on that day is not eaten from.
+   short = the first feeding the bags can't cover in full (0 = the next one; Infinity: never within 3 years); lost = items left in bags
+   when they pass the limit; eatenBefore(X) = items taken out before day X. */
+function simSize(T, k, today){
+  var lim = Math.round(T.limit * MONTH), bags = T.bags.filter(function(b){ return sizeKey(b.size) === k && b.qty > 0 && usable(T, b, today); })
+    .map(function(b){ return {q:Math.round(num(b.qty, 0)), exp:lim - daysBetween(b.date, today)}; }).sort(function(a, b){ return a.exp - b.exp; });
+  var takes = [], short = Infinity;
+  feeds(T, 0, 1100, today).forEach(function(f){ if(f.k !== k) return; var need = f.q;
+    bags.forEach(function(b){ if(need <= 0 || b.q <= 0 || b.exp < f.d) return; var t = Math.min(b.q, need); b.q -= t; need -= t; takes.push([f.d, t]); });
+    if(need > 0 && short === Infinity) short = f.d; });
+  var lost = 0; bags.forEach(function(b){ if(b.exp < 1100) lost += b.q; });
+  return {short:short, lost:lost, eatenBefore:function(X){ var n = 0; takes.forEach(function(t){ if(t[0] < X) n += t[1]; }); return n; }};
 }
+function daysLeft(T, k, today){ return simSize(T, k, today).short; }
 function eatenAgain(T, k, today){ return feeds(T, 0, 1100, today).some(function(f){ return f.k === k; }); }
 /* cheapest way to buy at least q items from pack tiers [{n, p}]; ties go to fewer packs */
 function bestPacks(q, tiers){
@@ -396,15 +410,16 @@ function planOrder(T, sup, today){
   today = today || todayStr();
   var cover = T.weeks * 7 + T.spare, limitDays = Math.round(T.limit * MONTH), lead = clampInt(sup.days, 0, 30, 3);
   var need = useOver(T, 0, cover, today), inLimit = useOver(T, 0, limitDays + lead, today), stock = stockOf(T, today), old = expiredOf(T, today);
-  var onOrder = T.pending ? T.pending.items : {}, rows = [], sizes = sizesUsed(T);
+  var onOrder = onOrderOf(T, today), rows = [], sizes = sizesUsed(T), sims = {};
+  sizes.forEach(function(k){ sims[k] = simSize(T, k, today); });
   function build(useExtra){
     var rs = [], sub = 0, priced = true, any = false;
     sizes.forEach(function(k){
-      var use = need[k] || 0, have = stock[k] || 0, coming = onOrder[k] || 0, q = Math.max(0, use - have - coming), tiers = tiersFor(sup, k);
+      var use = need[k] || 0, have = stock[k] || 0, coming = onOrder[k] || 0, sim = sims[k], q = Math.max(0, use - sim.eatenBefore(cover) - coming), tiers = tiersFor(sup, k);
       var extra = useExtra ? Math.max(0, Math.round(num((sup.extra || {})[k], 0))) : 0;
-      var bp = bestPacks(q + extra, tiers), cap = Math.max(0, (inLimit[k] || 0) - have - coming);
+      var bp = bestPacks(q + extra, tiers), cap = Math.max(0, (inLimit[k] || 0) - sim.eatenBefore(limitDays + lead) - coming);
       var r = {k:k, use:use, have:have, coming:coming, old:old[k] || 0, need:q, extra:extra, order:bp.count, cost:bp.cost, packs:bp.packs, cap:cap,
-        over:Math.max(0, bp.count - cap), noPrice:(q + extra) > 0 && !tiers.length, half:halfTiers(sup, k), unused:!eatenAgain(T, k, today) && (have + coming) > 0};
+        over:Math.max(0, bp.count - cap), lost:sim.lost, left:sim.short, noPrice:(q + extra) > 0 && !tiers.length, half:halfTiers(sup, k), unused:!eatenAgain(T, k, today) && (have + coming) > 0};
       if(bp.count > 0){ any = true; if(bp.cost == null) priced = false; else sub += bp.cost; }
       rs.push(r);
     });
@@ -412,10 +427,9 @@ function planOrder(T, sup, today){
   }
   var shipCost = num(sup.ship, 0), freeAt = num(sup.freeAt, 0), base = build(false), B = base;
   var hasExtra = sup.extra && Object.keys(sup.extra).some(function(k){ return sup.extra[k] > 0; });
-  if(hasExtra && !(freeAt > 0 && base.priced && base.sub >= freeAt - 1e-9)) B = build(true);   // a top-up only while it is still needed
+  if(hasExtra && freeAt > 0 && shipCost > 0 && !(base.priced && base.sub >= freeAt - 1e-9)) B = build(true);   // a top-up only while it is still needed
   var ship = B.any ? (freeAt > 0 && B.priced && B.sub >= freeAt - 1e-9 ? 0 : shipCost) : 0;
   var P = {sup:sup, rows:B.rows, sub:B.sub, ship:ship, total:B.sub + ship, priced:B.priced, any:B.any, cover:cover, limitDays:limitDays, freeAt:freeAt, shipCost:shipCost, lead:lead, extraUsed:B !== base};
-  P.rows.forEach(function(r){ r.left = daysLeft(T, r.k, today, 0); });
   P.tip = freeShipTip(T, sup, P, today);
   /* runs short before this order could arrive (an order already placed counts as arriving) */
   P.short = T.bags.length ? P.rows.filter(function(r){ return r.left < lead && !(r.coming > 0); }) : [];
@@ -462,12 +476,12 @@ function monthlyCost(T, sup, today, P){
 /* feeding day: one feeding for a group, from the oldest bags of its size that are still inside the freezer limit */
 function feedOnce(T, e, today){
   today = today || todayStr();
-  var k = sizeOn(e, 0, today), want = perFeed(e), got = 0, touched = [];
+  var k = sizeOn(e, 0, today), want = perFeed(e), got = 0, touched = [], taken = [];
   T.bags.filter(function(b){ return sizeKey(b.size) === k && b.qty > 0 && usable(T, b, today); }).sort(function(a, b){ return dnum(a.date) - dnum(b.date); }).forEach(function(b){
-    if(got >= want) return; var t = Math.min(b.qty, want - got); b.qty -= t; got += t; touched.push(b.id); });
+    if(got >= want) return; var t = Math.min(b.qty, want - got); b.qty -= t; got += t; touched.push(b.id); taken.push({bag:{id:b.id, size:b.size, date:b.date}, n:t}); });
   T.bags = T.bags.filter(function(b){ return b.qty > 0 || touched.indexOf(b.id) < 0; });
   e.lastFed = today;
-  return {size:k, want:want, got:got};
+  return {size:k, want:want, got:got, taken:taken};
 }
 function bagState(T, b, today){
   if(!usable(T, b, today)) return 'old';
@@ -525,7 +539,7 @@ function verifyLicense(email){
    One queue, 700 ms apart (GoatCounter drops more than ~4/s per visitor); the first waits 1.5 s for count.js.
    Letters: each recipient has their own code foNNN; the link they pass on is foNNN-s. Funnel events are sent plain and again as
    "<event>.<group>" (.fomail = a recipient, .foshare = someone a recipient passed it to; bulk-list codes fobNNNN → .fobmail/.fobshare).
-   The landing event via-<code> waits until a person is there (pointer, key, scroll, touch, or 8 s with the tab in front), so a mail
+   The landing event via-<code> waits until a person is there (a real pointer press, key, wheel or touch), so a mail
    gateway that opens links doesn't count as a visit. ?via=selftest sends every event once as "<event>.selftest" and nothing else. */
 var GC_CODE = 'feederorder';
 function cleanVia(v){ return String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); }
@@ -564,11 +578,11 @@ function track(name){ if(SRC === 'selftest') return; gcCount(name); if(SRC && FU
 /* once per tab */
 function trackOnce(name){ if(ONCE[name]) return; ONCE[name] = 1; try{ if(sessionStorage.getItem('fo.once.' + name)) return; sessionStorage.setItem('fo.once.' + name, '1'); }catch(e){} track(name); }
 /* once per browser, ever: "this person did X at least once" (first group, first bag, first price, first order seen) */
-function trackEver(name){ if(ONCE['ever.' + name]) return; ONCE['ever.' + name] = 1; var seen = lsGet('fo.ever', {}); if(!seen || typeof seen !== 'object') seen = {}; if(seen[name]) return; seen[name] = Date.now(); lsSet('fo.ever', seen); track(name); }
+function trackEver(name){ if(SRC === 'selftest') return; if(ONCE['ever.' + name]) return; ONCE['ever.' + name] = 1; var seen = lsGet('fo.ever', {}); if(!seen || typeof seen !== 'object') seen = {}; if(seen[name]) return; seen[name] = Date.now(); lsSet('fo.ever', seen); track(name); }
 /* a person is here: set by a real pointer, key, scroll, wheel or touch. Counts a scanner could trigger wait for it. */
 var HUMAN = false, HUMAN_Q = [];
 function whenHuman(fn){ if(HUMAN) fn(); else HUMAN_Q.push(fn); }
-['pointerdown', 'keydown', 'scroll', 'wheel', 'touchstart'].forEach(function(n){ window.addEventListener(n, function h(){ if(HUMAN) return; HUMAN = true; var q = HUMAN_Q; HUMAN_Q = []; q.forEach(function(f){ try{ f(); }catch(e){} }); }, {capture:true, passive:true}); });
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(n){ window.addEventListener(n, function h(e){ if(HUMAN || (e && e.isTrusted === false)) return; HUMAN = true; var q = HUMAN_Q; HUMAN_Q = []; q.forEach(function(f){ try{ f(); }catch(e){} }); }, {capture:true, passive:true}); });
 var started = false;
 function userEdit(){ if(S.example) return; if(!started){ started = true; trackEver('tool-start'); } }
 var SAVED = null;
@@ -579,7 +593,7 @@ function toast(msg, undo){
   var t = $('toast'); t.innerHTML = esc(msg) + (undo ? ' <button type="button" id="btnUndo">Undo</button>' : ''); t.classList.add('on'); UNDO = undo || null;
   clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('on'); UNDO = null; }, undo ? 7000 : 2600);
 }
-function sizePl(k){ var n = sizeName(k, S); return /[s)]$/i.test(n) ? n : n + 's'; }
+function sizePl(k){ var n = sizeName(k, S); return /mouse$/i.test(n) ? n.replace(/ouse$/i, 'ice') : /[s)]$/i.test(n) ? n : n + 's'; }
 function months(n){ return n + ' ' + plural(n, 'month'); }
 
 /* ---------- render: eaters ---------- */
@@ -653,7 +667,7 @@ function renderRunway(){
     if(!r.used) return '<div class="rw"><span class="lbl">' + esc(sizeName(r.k, S)) + '</span><span class="bar"><i style="width:0"></i></span><span class="d">' + r.st + ' left, no group eats this size now</span></div>';
     var d = Math.min(r.d, 1100), pct = Math.min(100, d / maxD * 100), cls = r.d <= lead ? 'low' : r.d <= 21 ? 'mid' : '';
     return '<div class="rw"><span class="lbl">' + esc(sizeName(r.k, S)) + '</span><span class="bar ' + cls + '"><i style="width:' + pct.toFixed(1) + '%"></i></span><span class="d">'
-      + (r.d === 0 ? (r.st ? 'Not enough for the next feeding (' + r.st + ' left)' : 'None in the freezer') : r.d === Infinity ? 'Enough for 3 years' : 'Enough until ' + nice(addDays(t, r.d)) + ' (' + r.d + ' ' + plural(r.d, 'day') + ')') + '</span></div>';
+      + (r.d === 0 ? (r.st ? 'Not enough for the next feeding (' + r.st + ' left)' : 'None in the freezer') : r.d === Infinity ? 'Enough for 3 years' : 'Runs short on ' + nice(addDays(t, r.d)) + ' (in ' + r.d + ' ' + plural(r.d, 'day') + ')') + '</span></div>';
   }).join('') : '');
   var fr = T.eaters.filter(eaterOk);
   setHTML($('feedrow'), fr.length && S.bags.length ? '<b>Fed today:</b>' + fr.map(function(e){ var k = sizeOn(e, 0, t);
@@ -703,14 +717,16 @@ function renderOrder(){
   lastPlans = PL;
   $('setWeeks').value = S.weeks; $('setSpare').value = S.spare; $('setLimit').value = S.limit; $('setCur').value = S.cur || '$';
   var eat = T.eaters.filter(eaterOk);
-  if(!eat.length && !S.pending){ setHTML($('slip'), '<div class="empty">Add at least one group in step 1 (how many, the size, every how many days) and the order shows up here.</div>'); setHTML($('cmp'), ''); setHTML($('costs'), ''); $('ordActs').hidden = true; $('pendActs').hidden = true; return; }
-  var until = addDays(t, P.cover);
-  if(S.pending){
-    var pi = S.pending.items;
-    h += '<div class="pend"><b>On order since ' + nice(S.pending.date, true) + (S.pending.sup ? ' from ' + esc(S.pending.sup) : '') + ':</b> '
-      + Object.keys(pi).map(function(k){ return pi[k] + ' ' + esc(pi[k] === 1 ? sizeName(k, S) : sizePl(k)); }).join(', ') + '. It counts as stock below. When it arrives, put it in the freezer.</div>';
-  }
-  h += '<div class="slip"><h3>' + (S.pending ? 'Anything more to order' : 'Order') + (P.sup.name ? ' from ' + esc(P.sup.name) : '') + '</h3><p class="sub">Covers every feeding from today to ' + nice(until, true) + ' (' + S.weeks + ' ' + plural(S.weeks, 'week') + ' + ' + S.spare + ' spare days), after what\'s in the freezer' + (S.pending ? ' and on order' : '') + '.</p>';
+  var ords = S.orders || [], live = ords.filter(function(o){ return !overdue(o, t); });
+  var pend = ords.map(function(o){ var od = overdue(o, t);
+    return '<div class="pend' + (od ? ' late' : '') + '"><b>' + (od ? 'Did it arrive? Ordered ' : 'On order since ') + nice(o.date, true) + (o.sup ? ' from ' + esc(o.sup) : '') + ':</b> '
+      + Object.keys(o.items).map(function(k){ return o.items[k] + ' ' + esc(o.items[k] === 1 ? sizeName(k, S) : sizePl(k)); }).join(', ')
+      + (od ? '. Over ' + OVERDUE + ' days ago, so it no longer counts as stock.' : '. Counts as stock below.')
+      + '<div class="actions"><button class="btn small dark" type="button" data-act="received" data-o="' + esc(o.id) + '">It arrived: put it in the freezer</button><button class="btn small" type="button" data-act="cancelPending" data-o="' + esc(o.id) + '">Take it off (not ordered, or already added as a bag)</button></div></div>'; }).join('');
+  if(!eat.length){ setHTML($('slip'), pend + '<div class="empty">Add at least one group in step 1 (how many, the size, every how many days) and the order shows up here.</div>'); setHTML($('cmp'), ''); setHTML($('costs'), ''); $('ordActs').hidden = true; return; }
+  var until = addDays(t, P.cover - 1);
+  h += pend;
+  h += '<div class="slip"><h3>' + (live.length ? 'Anything more to order' : 'Order') + (P.sup.name ? ' from ' + esc(P.sup.name) : '') + '</h3><p class="sub">Covers every feeding from today through ' + nice(until, true) + ' (' + S.weeks + ' ' + plural(S.weeks, 'week') + ' + ' + S.spare + ' spare days), after what\'s in the freezer' + (live.length ? ' and on order' : '') + '.</p>';
   h += '<table class="ord"><thead><tr><th>Size</th><th class="num">Eaten</th><th class="num">Have</th><th class="num">Order</th><th class="num">Cost</th></tr></thead><tbody>';
   P.rows.forEach(function(r){
     var packs = r.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + '), notes = [];
@@ -718,6 +734,7 @@ function renderOrder(){
     if(r.noPrice) notes.push(r.half ? 'Fill in both how many and the price in step 3' : 'No price yet: add it in step 3');
     if(r.unused) notes.push('No group eats this size any more');
     if(r.old) notes.push(r.old + ' past the freezer limit, not counted');
+    if(r.lost && !r.unused) notes.push(r.lost + ' in the freezer will pass the limit before they\'re eaten');
     var extraTxt = r.extra ? ', ' + r.extra + ' for free shipping <button class="btn small" type="button" data-act="dropExtra" data-k="' + esc(r.k) + '">remove</button>' : '';
     h += '<tr' + (r.order ? '' : ' class="none"') + '><td><b>' + esc(sizeName(r.k, S)) + '</b>' + (packs && r.order ? '<span class="packs">' + packs + (r.order > r.need ? ' (' + (r.order - r.need) + ' more than needed' + extraTxt + ')' : '') + '</span>' : '')
       + notes.map(function(n){ return '<span class="why">' + esc(n) + '</span>'; }).join('') + '</td>'
@@ -729,12 +746,13 @@ function renderOrder(){
       + (P.priced ? '<span class="big">Total</span><span class="big">' + money(P.total) + '</span>' : '') + '</div>';
     if(P.tip && !P.tip.none) h += '<div class="tip good">Order <b>' + P.tip.n + ' more ' + esc(sizePl(P.tip.k)) + '</b> (' + P.tip.count + ' in all: ' + P.tip.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ') + ') and shipping is free. That\'s ' + money(P.tip.add) + ' more now on feeders you\'d buy later anyway, instead of ' + money(P.tip.saves) + ' shipping; they\'d be eaten by ' + nice(P.tip.useBy, true) + ', inside your ' + months(S.limit) + ' limit.<br><button class="btn small" type="button" data-act="takeTip">Add them to the order</button></div>';
     else if(P.tip && P.tip.none) h += '<div class="tip warn">You\'re ' + money(P.tip.gap) + ' short of free shipping. Topping up any one size that far would leave food in the freezer past ' + months(S.limit) + '.</div>';
-  } else h += '<div class="tip good">Nothing to order: ' + (S.pending ? 'the freezer and the order on its way cover' : 'the freezer covers') + ' every feeding to ' + nice(until, true) + '.</div>';
+  } else h += '<div class="tip good">Nothing to order: ' + (live.length ? 'the freezer and the orders on their way cover' : 'the freezer covers') + ' every feeding through ' + nice(until, true) + '.</div>';
   P.short.forEach(function(r){ h += '<div class="tip bad"><b>' + esc(sizePl(r.k)) + ':</b> ' + (r.left === 0 ? 'not enough for the next feeding' : 'short on ' + nice(addDays(t, r.left))) + '; an order takes about ' + P.lead + ' ' + plural(P.lead, 'day') + ' to arrive.</div>'; });
   h += '</div>';
   setHTML($('slip'), h);
-  $('ordActs').hidden = !P.any; $('pendActs').hidden = !S.pending;
-  if(P.any && !S.example && eat.length){ whenHuman(function(){ trackEver('order-shown'); }); if(P.tip && !P.tip.none) whenHuman(function(){ trackEver('freeship-tip'); }); }
+  $('ordActs').hidden = !P.any;
+  /* order-shown = an order with prices for everything in it, from the visitor's own groups (r2 N06: not just "picked a size") */
+  if(P.any && P.priced && P.sub > 0 && !S.example){ whenHuman(function(){ trackEver('order-shown'); }); if(P.tip && !P.tip.none) whenHuman(function(){ trackEver('freeship-tip'); }); }
   /* compare suppliers */
   var c = '';
   if(S.sups.length > 1){
@@ -803,7 +821,7 @@ function exampleState(){
   T.weeks = 12; T.spare = 14; T.limit = 6;
   return T;
 }
-function enterExample(){ if(!S.example) SAVED = S; S = exampleState(); track('example'); renderAll(); $('exbar').classList.add('on'); $('secEat').scrollIntoView({behavior:'smooth'}); }
+function enterExample(){ if(!S.example) SAVED = S; S = exampleState(); trackOnce('example'); renderAll(); $('exbar').classList.add('on'); $('secEat').scrollIntoView({behavior:'smooth'}); }
 function leaveExample(){ if(!S.example) return; var o = tidy(lsGet(KEY, null)); S = o ? o : (SAVED ? SAVED : blank()); S.example = false; SAVED = null; $('exbar').classList.remove('on'); renderAll(); }
 
 function renderAll(){ renderEaters(); renderBags(); renderSups(true); renderOrder(); renderRunway(); renderPro(); $('exbar').classList.toggle('on', !!S.example); }
@@ -811,7 +829,9 @@ function renderAll(){ renderEaters(); renderBags(); renderSups(true); renderOrde
 /* Redraws replace the rows. While a pointer is down (a press that will become a click), the redraw waits until the press is over,
    so the button under the finger is still there for the click. The field the visitor is in gets focus and caret back afterwards. */
 var DRAWING = false, PTR = false, LATER = null;
-document.addEventListener('pointerdown', function(){ PTR = true; }, true);
+var PTRT = null;
+document.addEventListener('pointerdown', function(){ PTR = true; clearTimeout(PTRT); PTRT = setTimeout(function(){ if(!PTR) return; PTR = false; if(LATER){ var f = LATER; LATER = null; redraw(f); } }, 1500); }, true);
+document.addEventListener('keydown', function(){ if(PTR){ PTR = false; if(LATER){ var f = LATER; LATER = null; setTimeout(function(){ redraw(f); }, 0); } } }, true);
 ['pointerup', 'pointercancel'].forEach(function(n){ document.addEventListener(n, function(){ PTR = false; if(LATER) setTimeout(function(){ var f = LATER; LATER = null; if(f) redraw(f); }, 0); }, true); });
 function fieldKey(el){ if(!el || el === document.body || !el.id) return null; return '#' + el.id; }
 function redraw(fn){
@@ -848,23 +868,24 @@ document.addEventListener('change', function(ev){
     changed('bagRow'); return; }
   if(eRow && el.dataset.f){ var e = findEater(eRow.dataset.e); if(!e) return; var f = el.dataset.f, v = el.value, full = false;
     if(v === '__other'){ v = askOther(e[f]); full = true; if(!v){ renderEaters(); return; } }
-    if(f === 'n' || f === 'per' || f === 'every'){ var nv = Math.round(num(v, NaN)), lo = f === 'n' ? 0 : 1;
-      if(!isFinite(nv) || nv < lo){ el.value = e[f]; toast(f === 'every' ? 'Every must be 1 day or more' : f === 'per' ? 'Each, per feed must be 1 or more' : 'How many must be 0 or more'); return; }
+    if(f === 'n' || f === 'per' || f === 'every'){ var nv = Math.round(num(v, NaN)), lo = f === 'n' ? 0 : 1, hi = f === 'n' ? MAXN : f === 'per' ? 50 : 365;
+      if(!isFinite(nv) || nv < lo || nv > hi){ el.value = e[f]; toast((f === 'every' ? 'Every (days)' : f === 'per' ? 'Each, per feed' : 'How many') + ' must be ' + lo + ' to ' + hi); return; }
       v = nv; }
     if((f === 'upOn' || f === 'lastFed') && v && !okDate(v)) v = '';
+    if(f === 'lastFed' && v && dnum(v) > dnum(todayStr())){ el.value = e.lastFed; toast('Last fed can\'t be in the future'); return; }
     e[f] = v; if(f === 'up' && v && !e.upOn){ e.upOn = addDays(todayStr(), 28); full = true; }
-    if(!ex && eaterOk(e)) trackEver('eater-added');
+    if(!ex && eaterOk(e) && (f === 'n' || f === 'per' || f === 'every' || f === 'lastFed')) trackEver('eater-added');   // a number of their own, not only a size
     changed(full ? 'eat' : 'eatRow'); return; }
   if(bRow && el.dataset.f){ var b = findBag(bRow.dataset.b); if(!b) return; var g = el.dataset.f, w = el.value, fb = false;
     if(w === '__other'){ w = askOther(b[g]); fb = true; if(!w){ renderBags(); return; } }
-    if(g === 'qty'){ var q = Math.round(num(w, NaN)); if(!isFinite(q) || q < 0){ el.value = b.qty; return; } w = q; }
+    if(g === 'qty'){ var q = Math.round(num(w, NaN)); if(!isFinite(q) || q < 0 || q > 1e5){ el.value = b.qty; return; } w = q; }
     if(g === 'date' && !okDate(w)){ el.value = b.date; return; }
     b[g] = w; if(!ex && sizeKey(b.size) && b.qty > 0) trackEver('bag-added'); changed(fb ? 'bag' : 'bagRow'); return; }
   if(sRow){ var s = findSup(sRow.dataset.s); if(!s) return;
     if(el.dataset.sf){ s[el.dataset.sf] = el.dataset.sf === 'days' ? clampInt(el.value, 0, 30, s.days) : el.value.trim().slice(0, 60); changed('sup'); return; }
     if(el.dataset.tf){ var k = el.dataset.k, ti = +el.dataset.tier; if(!Array.isArray(s.prices[k])) s.prices[k] = [];
       while(s.prices[k].length <= ti) s.prices[k].push({n:'', p:''});
-      s.prices[k][ti][el.dataset.tf] = el.dataset.tf === 'n' ? (el.value === '' ? '' : Math.max(1, Math.round(num(el.value, 1)))) : el.value.replace(/[^0-9.,]/g, '');
+      s.prices[k][ti][el.dataset.tf] = el.dataset.tf === 'n' ? (el.value === '' ? '' : Math.min(MAXPACK, Math.max(1, Math.round(num(el.value, 1))))) : el.value.replace(/[^0-9.,]/g, '');
       if(!ex && tiersFor(s, k).length) trackEver('prices-added');
       changed('sup'); return; }
   }
@@ -881,26 +902,29 @@ document.addEventListener('click', function(ev){
       var bg = S.bags.splice(bi, 1)[0]; changed('bag'); toast('Bag removed', undoInsert('bags', bg, bi, 'bag')); return; }
     if(act === 'delSup'){ var sr = a.closest('.sup'), si = -1; S.sups.forEach(function(s, j){ if(s.id === sr.dataset.s) si = j; }); if(si < 1) return;
       var sg = S.sups.splice(si, 1)[0]; changed('all'); toast('Supplier removed', undoInsert('sups', sg, si, 'all')); return; }
-    if(act === 'feed'){ var e = findEater(a.dataset.e); if(!e) return; var snapB = JSON.stringify(S.bags), lf = e.lastFed, r = feedOnce(S, e, todayStr()); if(!ex) track('fed-logged'); changed('bag');
+    if(act === 'feed'){ var e = findEater(a.dataset.e); if(!e) return;
+      if(e.lastFed === todayStr() && !window.confirm((e.name || 'This group') + ' is already marked fed today. Take another feeding out of the freezer?')) return;
+      var lf = e.lastFed, r = feedOnce(S, e, todayStr()); if(!ex) track('fed-logged'); changed('bag');
       var nm = r.got === 1 ? sizeName(r.size, S) : sizePl(r.size);
-      toast(r.got < r.want ? 'Took ' + r.got + ' ' + nm + ': the freezer was ' + (r.want - r.got) + ' short' : 'Took ' + r.got + ' ' + nm + ' out', function(){ S.bags = JSON.parse(snapB); e.lastFed = lf; changed('bag'); }); return; }
+      toast(r.got < r.want ? 'Took ' + r.got + ' ' + nm + ': the freezer was ' + (r.want - r.got) + ' short' : 'Took ' + r.got + ' ' + nm + ' out', function(){
+        r.taken.forEach(function(x){ var b = findBag(x.bag.id); if(b) b.qty += x.n; else S.bags.push(Object.assign({}, x.bag, {qty:x.n})); }); e.lastFed = lf; changed('bag'); }); return; }
     if(act === 'dropExtra'){ var Pd = plansNow().active; if(Pd.sup.extra) delete Pd.sup.extra[a.dataset.k]; changed('sup'); return; }
     if(act === 'takeTip'){ var P = plansNow().active; if(!P.tip || P.tip.none) return; var tp = P.tip;
       P.sup.extra = P.sup.extra || {}; P.sup.extra[tp.k] = tp.extra; if(!ex) track('freeship-add'); changed('sup'); toast('Added ' + tp.n + ' ' + sizePl(tp.k) + ': shipping is free now'); return; }
-    if(act === 'copyOrder'){ var P2 = plansNow().active; copyText(orderText(P2)).then(function(ok){ toast(ok ? 'Order copied: paste it into the supplier\'s form or an email' : 'Copy didn\'t work: select the order and copy it'); }); if(!ex) track('order-copy'); return; }
-    if(act === 'printOrder'){ renderPrint(plansNow().active); if(!ex) track('order-print'); window.print(); return; }
-    if(act === 'placed'){ var P3 = plansNow().active, items = {}, n3 = 0; P3.rows.forEach(function(r){ if(r.order > 0){ items[r.k] = r.order; n3 += r.order; } }); if(!n3) return;
-      var before = S.pending ? JSON.parse(JSON.stringify(S.pending)) : null, items0 = before ? before.items : {};
-      Object.keys(items0).forEach(function(k){ items[k] = (items[k] || 0) + items0[k]; });   // a second order before the first arrived: both are on the way
-      var exSnap = JSON.stringify(P3.sup.extra || {});
-      S.pending = {date:before ? before.date : todayStr(), sup:P3.sup.name || '', items:items, total:(before ? before.total : 0) + (P3.priced ? P3.total : 0)}; P3.sup.extra = {};
-      if(!ex) track('order-placed'); changed('all'); $('secOrder').scrollIntoView({behavior:'smooth'});
-      toast('Marked as ordered. When it arrives, put it in the freezer', function(){ S.pending = before; P3.sup.extra = JSON.parse(exSnap); changed('all'); }); return; }
-    if(act === 'received'){ if(!S.pending) return; var pend = S.pending, snapR = JSON.stringify(S.bags), td = todayStr(), added = 0;
-      Object.keys(pend.items).forEach(function(k){ S.bags.push({id:nid('b'), size:sizeName(k, S), qty:pend.items[k], date:td}); added += pend.items[k]; });
-      S.pending = null; if(!ex) track('order-received'); changed('all'); $('secFreezer').scrollIntoView({behavior:'smooth'});
-      toast(added + ' feeders put in the freezer, dated today', function(){ S.bags = JSON.parse(snapR); S.pending = pend; changed('all'); }); return; }
-    if(act === 'cancelPending'){ var pc = S.pending; S.pending = null; changed('all'); toast('Order taken off', function(){ S.pending = pc; changed('all'); }); return; }
+    if(act === 'copyOrder'){ var P2 = plansNow().active; if(!P2.any){ toast('Nothing to order right now'); return; } copyText(orderText(P2)).then(function(ok){ toast(ok ? 'Order copied: paste it into the supplier\'s form or an email' : 'Copy didn\'t work: select the order and copy it'); }); if(!ex) track('order-copy'); return; }
+    if(act === 'printOrder'){ if(!plansNow().active.any){ toast('Nothing to order right now'); return; } renderPrint(plansNow().active); if(!ex) track('order-print'); window.print(); return; }
+    if(act === 'placed'){ var P3 = plansNow().active, items = {}, n3 = 0; P3.rows.forEach(function(r){ if(r.order > 0){ items[r.k] = r.order; n3 += r.order; } }); if(!n3){ toast('Nothing to order right now'); return; }
+      var exSnap = JSON.stringify(P3.sup.extra || {}), oid = nid('o');
+      S.orders = (S.orders || []).concat([{id:oid, date:todayStr(), sup:P3.sup.name || '', items:items, total:P3.priced ? P3.total : 0}]); P3.sup.extra = {};
+      if(!ex) track('order-placed'); changed('all');
+      toast('Marked as ordered. When it arrives, press "It arrived"', function(){ S.orders = S.orders.filter(function(o){ return o.id !== oid; }); P3.sup.extra = JSON.parse(exSnap); changed('all'); }); return; }
+    if(act === 'received' || act === 'cancelPending'){ var oi = -1; (S.orders || []).forEach(function(o, j){ if(o.id === a.dataset.o) oi = j; }); if(oi < 0) return;
+      var od = S.orders.splice(oi, 1)[0];
+      if(act === 'cancelPending'){ changed('all'); toast('Order taken off', undoInsert('orders', od, oi, 'all')); return; }
+      var td = todayStr(), newIds = [], added = 0;
+      Object.keys(od.items).forEach(function(k){ var id = nid('b'); newIds.push(id); S.bags.push({id:id, size:sizeName(k, S), qty:od.items[k], date:td}); added += od.items[k]; });
+      if(!ex) track('order-received'); changed('all'); $('secFreezer').scrollIntoView({behavior:'smooth'});
+      toast(added + ' feeders put in the freezer, dated today', function(){ S.bags = S.bags.filter(function(b){ return newIds.indexOf(b.id) < 0; }); S.orders.splice(Math.min(oi, S.orders.length), 0, od); changed('all'); }); return; }
   }
   if(t.id === 'btnAddEater'){ if(!isPro() && S.eaters.length >= FREE_EATERS){ if(!S.example) trackOnce('limit-eaters'); $('proSec').scrollIntoView({behavior:'smooth'}); toast('The free version plans ' + FREE_EATERS + ' groups; Pro plans every one'); return; }
     S.eaters.push(blankEater()); changed('eat'); var ins = document.querySelectorAll('.eater input[data-f="name"]'); if(ins.length) ins[ins.length - 1].focus(); return; }
@@ -962,7 +986,7 @@ loadPro(); affCode(); recheckPro();
 var had = load();
 var lastSeen = +lsGet('fo.seen', 0); lsSet('fo.seen', Date.now());
 if(had && S.eaters.some(eaterOk)){ started = true; if(lastSeen && Date.now() - lastSeen > 6 * 3600e3) whenHuman(function(){ trackOnce('return-visit'); }); }
-renderAll();
+try{ renderAll(); }catch(err){ try{ localStorage.setItem('fo.v1.broken', localStorage.getItem(KEY) || ''); }catch(e){} S = blank(); try{ renderAll(); }catch(e){} toast('Your saved data couldn\'t be read; it was put aside and the page started fresh'); }
 if(GC_CODE && !SKIP){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SRC === 'selftest') gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); document.head.appendChild(gs); }
 (function(){
   var q = new URLSearchParams(location.search), via = cleanVia(q.get('via')), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
