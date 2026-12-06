@@ -585,7 +585,50 @@ var HUMAN = false, HUMAN_Q = [];
 function whenHuman(fn){ if(HUMAN) fn(); else HUMAN_Q.push(fn); }
 ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(n){ window.addEventListener(n, function h(e){ if(HUMAN || (e && e.isTrusted === false)) return; HUMAN = true; var q = HUMAN_Q; HUMAN_Q = []; q.forEach(function(f){ try{ f(); }catch(e){} }); }, {capture:true, passive:true}); });
 var started = false;
-function userEdit(){ if(S.example) return; if(!started){ started = true; trackEver('tool-start'); } }
+function userEdit(){ if(S.example) return; if(!started){ started = true; trackEver('tool-start'); } U_EDITED = true; uCheck(); }
+/* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): extra u-* events next to the ones above, each once per tab;
+   every one also goes out as "<event>.mail" (this tab came in on a letter code foNNN/fobNNNN or its -s pass-on) or "<event>.web".
+   u-size-<band>: groups (eaters) with a size picked in the visitor's own data, the thing the free limit counts; the highest band sent
+   is kept in fo.u.size and every band between it and a new one is sent once. The example never counts. A self-test sends none of
+   these from the page; the self-test block below sends each once as "<event>.<selftest tag>". ---------- */
+var U_ALL = ['u-start','u-result','u-export','u-wall','u-return','u-size-1','u-size-2','u-size-3-5','u-size-6-10','u-size-11-20','u-size-21-50','u-size-51+'];
+var U_BANDS = [[1, '1'], [2, '2'], [3, '3-5'], [6, '6-10'], [11, '11-20'], [21, '21-50'], [51, '51+']];
+var U_ONCE = {}, U_SZ = null, U_EDITED = false;
+var U_MAIL = (function(){ var m = false;
+  try{ m = LETTER_CODE.test(cleanVia(new URLSearchParams(location.search).get('via'))); }catch(e){}
+  try{ if(m) sessionStorage.setItem('fo.u.mail', '1'); else m = sessionStorage.getItem('fo.u.mail') === '1'; }catch(e){}
+  return m; })();
+function uSend(n){ if(SRC === 'selftest') return; track(n); track(n + (U_MAIL ? '.mail' : '.web')); }
+function uOnce(n){ if(U_ONCE[n]) return; U_ONCE[n] = 1; uSend(n); }
+function uSize(c){
+  if(SRC === 'selftest') return;
+  var k = -1; U_BANDS.forEach(function(b, i){ if(c >= b[0]) k = i; });
+  if(U_SZ === null){ U_SZ = -1; try{ var h = parseInt(localStorage.getItem('fo.u.size'), 10); if(h >= 0 && h < U_BANDS.length) U_SZ = h; }catch(e){} }
+  if(k <= U_SZ) return;
+  for(var i = U_SZ + 1; i <= k; i++) uSend('u-size-' + U_BANDS[i][1]);
+  U_SZ = k; try{ localStorage.setItem('fo.u.size', String(k)); }catch(e){}
+}
+function uToday(){ var d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+/* the day own data was first seen here (fo.u.day); opening the page on a later day with own data still saved is u-return */
+function uDay(own, atLoad){
+  if(SRC === 'selftest') return;
+  try{
+    var t = parseInt(localStorage.getItem('fo.u.day'), 10);
+    if(!own){ if(atLoad) localStorage.removeItem('fo.u.day'); return; }
+    if(!(t > 0)) localStorage.setItem('fo.u.day', String(uToday()));
+    else if(atLoad && t < uToday()) uOnce('u-return');
+  }catch(e){}
+}
+/* own data = anything typed or picked beyond a blank group / supplier (adding an empty row is not data yet) */
+function uOwnAny(T){
+  if(!T || T.example) return false;
+  return T.eaters.some(function(e){ return e.name || e.size || e.lastFed || e.up || e.upOn || +e.n !== 1 || +e.per !== 1 || +e.every !== 7; })
+    || T.bags.some(function(b){ return b.size || b.qty > 0; })
+    || T.sups.some(function(x){ return x.name || x.ship || x.freeAt || Object.keys(x.prices || {}).length; }) || T.orders.length > 0;
+}
+function uGroups(T){ return T && !T.example ? T.eaters.filter(eaterOk).length : 0; }
+function uCheck(){ if(S.example || !uOwnAny(S)) return; uOnce('u-start'); uDay(true, false); var c = uGroups(S); if(c > 0) uSize(c); }
+function uExport(any){ if(any || uOwnAny(S)) uOnce('u-export'); }   // the example doesn't count; the share link always does
 var SAVED = null;
 
 /* ---------- toast ---------- */
@@ -753,7 +796,7 @@ function renderOrder(){
   setHTML($('slip'), h);
   $('ordActs').hidden = !P.any;
   /* order-shown = an order with prices for everything in it, from the visitor's own groups (r2 N06: not just "picked a size") */
-  if(P.any && P.priced && P.sub > 0 && !S.example){ whenHuman(function(){ trackEver('order-shown'); }); if(P.tip && !P.tip.none) whenHuman(function(){ trackEver('freeship-tip'); }); }
+  if(P.any && P.priced && P.sub > 0 && !S.example){ whenHuman(function(){ trackEver('order-shown'); }); if(U_EDITED) whenHuman(function(){ uOnce('u-result'); }); if(P.tip && !P.tip.none) whenHuman(function(){ trackEver('freeship-tip'); }); }
   /* compare suppliers */
   var c = '';
   if(S.sups.length > 1){
@@ -912,8 +955,8 @@ document.addEventListener('click', function(ev){
     if(act === 'dropExtra'){ var Pd = plansNow().active; if(Pd.sup.extra) delete Pd.sup.extra[a.dataset.k]; changed('sup'); return; }
     if(act === 'takeTip'){ var P = plansNow().active; if(!P.tip || P.tip.none) return; var tp = P.tip;
       P.sup.extra = P.sup.extra || {}; P.sup.extra[tp.k] = tp.extra; if(!ex) track('freeship-add'); changed('sup'); toast('Added ' + tp.n + ' ' + sizePl(tp.k) + ': shipping is free now'); return; }
-    if(act === 'copyOrder'){ var P2 = plansNow().active; if(!P2.any){ toast('Nothing to order right now'); return; } copyText(orderText(P2)).then(function(ok){ toast(ok ? 'Order copied: paste it into the supplier\'s form or an email' : 'Copy didn\'t work: select the order and copy it'); }); if(!ex) track('order-copy'); return; }
-    if(act === 'printOrder'){ if(!plansNow().active.any){ toast('Nothing to order right now'); return; } renderPrint(plansNow().active); if(!ex) track('order-print'); window.print(); return; }
+    if(act === 'copyOrder'){ var P2 = plansNow().active; if(!P2.any){ toast('Nothing to order right now'); return; } copyText(orderText(P2)).then(function(ok){ toast(ok ? 'Order copied: paste it into the supplier\'s form or an email' : 'Copy didn\'t work: select the order and copy it'); }); if(!ex){ track('order-copy'); uExport(false); } return; }
+    if(act === 'printOrder'){ if(!plansNow().active.any){ toast('Nothing to order right now'); return; } renderPrint(plansNow().active); if(!ex){ track('order-print'); uExport(false); } window.print(); return; }
     if(act === 'placed'){ var P3 = plansNow().active, items = {}, n3 = 0; P3.rows.forEach(function(r){ if(r.order > 0){ items[r.k] = r.order; n3 += r.order; } }); if(!n3){ toast('Nothing to order right now'); return; }
       var exSnap = JSON.stringify(P3.sup.extra || {}), oid = nid('o');
       S.orders = (S.orders || []).concat([{id:oid, date:todayStr(), sup:P3.sup.name || '', items:items, total:P3.priced ? P3.total : 0}]); P3.sup.extra = {};
@@ -927,18 +970,18 @@ document.addEventListener('click', function(ev){
       if(!ex) track('order-received'); changed('all'); $('secFreezer').scrollIntoView({behavior:'smooth'});
       toast(added + ' feeders put in the freezer, dated today', function(){ S.bags = S.bags.filter(function(b){ return newIds.indexOf(b.id) < 0; }); S.orders.splice(Math.min(oi, S.orders.length), 0, od); changed('all'); }); return; }
   }
-  if(t.id === 'btnAddEater'){ if(!isPro() && S.eaters.length >= FREE_EATERS){ if(!S.example) trackOnce('limit-eaters'); $('proSec').scrollIntoView({behavior:'smooth'}); toast('The free version plans ' + FREE_EATERS + ' groups; Pro plans every one'); return; }
+  if(t.id === 'btnAddEater'){ if(!isPro() && S.eaters.length >= FREE_EATERS){ if(!S.example){ trackOnce('limit-eaters'); uOnce('u-wall'); } $('proSec').scrollIntoView({behavior:'smooth'}); toast('The free version plans ' + FREE_EATERS + ' groups; Pro plans every one'); return; }
     S.eaters.push(blankEater()); changed('eat'); var ins = document.querySelectorAll('.eater input[data-f="name"]'); if(ins.length) ins[ins.length - 1].focus(); return; }
   if(t.id === 'btnAddBag'){ var used = sizesUsed(S), have = stockOf(S), sz = ''; for(var i2 = 0; i2 < used.length; i2++) if(!have[used[i2]]){ sz = sizeName(used[i2], S); break; }
     S.bags.push({id:nid('b'), size:sz, qty:0, date:todayStr()}); changed('bag'); var qs = document.querySelectorAll('.bag input[data-f="qty"]'); if(qs.length) qs[qs.length - 1].focus(); return; }
-  if(t.id === 'btnAddSup'){ if(!isPro() && S.sups.length >= FREE_SUPS){ if(!S.example) trackOnce('limit-supplier'); $('proSec').scrollIntoView({behavior:'smooth'}); toast('Comparing suppliers is in Pro'); return; }
+  if(t.id === 'btnAddSup'){ if(!isPro() && S.sups.length >= FREE_SUPS){ if(!S.example){ trackOnce('limit-supplier'); uOnce('u-wall'); } $('proSec').scrollIntoView({behavior:'smooth'}); toast('Comparing suppliers is in Pro'); return; }
     if(S.sups.length >= MAX_SUPS) return; S.sups.push(blankSup()); changed('all'); return; }
   if(t.id === 'btnExample'){ enterExample(); return; }
   if(t.id === 'btnLeaveEx'){ leaveExample(); return; }
-  if(t.id === 'btnShare'){ copyText(shareLink()).then(function(ok){ toast(ok ? 'Link copied' : shareLink()); }); if(!lsGet('fo.shared', 0)){ lsSet('fo.shared', Date.now()); track('share-copy'); } return; }
+  if(t.id === 'btnShare'){ copyText(shareLink()).then(function(ok){ toast(ok ? 'Link copied' : shareLink()); }); if(!lsGet('fo.shared', 0)){ lsSet('fo.shared', Date.now()); track('share-copy'); } uExport(true); return; }
   if(t.id === 'btnBackup'){ if(S.example){ toast('Leave the example first: this saves your own data'); return; }
     var blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'}), url = URL.createObjectURL(blob), l = document.createElement('a');
-    l.href = url; l.download = 'feeder-order-' + todayStr() + '.json'; document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); }, 500); track('backup'); return; }
+    l.href = url; l.download = 'feeder-order-' + todayStr() + '.json'; document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); }, 500); track('backup'); uExport(false); return; }
   if(t.id === 'btnLic'){ unlock(); return; }
   var buy = t.closest && t.closest('a[data-buy]'); if(buy){ trackOnce('buy-click'); trackOnce(buy.dataset.buy === 'year' ? 'buy-year' : 'buy-life'); return; }
 });
@@ -949,7 +992,7 @@ $('fileRestore').addEventListener('change', function(ev){
     if(!o){ toast('That file isn\'t a Feeder Order backup'); return; }
     var old = S; o.example = false;
     try{ S = o; renderAll(); }catch(e){ S = old; renderAll(); toast('That backup couldn\'t be read, nothing changed'); return; }   // a file that can't be drawn is never saved
-    SAVED = null; save(); track('restore'); toast('Restored'); };
+    SAVED = null; save(); track('restore'); U_EDITED = true; uCheck(); toast('Restored'); };
   r.readAsText(f); ev.target.value = '';
 });
 function copyText(s){
@@ -987,12 +1030,13 @@ loadPro(); affCode(); recheckPro();
 var had = load();
 var lastSeen = +lsGet('fo.seen', 0); lsSet('fo.seen', Date.now());
 if(had && S.eaters.some(eaterOk)){ started = true; if(lastSeen && Date.now() - lastSeen > 6 * 3600e3) whenHuman(function(){ trackOnce('return-visit'); }); }
+(function(){ var own = !!had && uOwnAny(S); uDay(own, true); if(own && uGroups(S) > 0) uSize(uGroups(S)); })();   // u-return, and the band of data saved before this visit
 try{ renderAll(); }catch(err){ try{ localStorage.setItem('fo.v1.broken', localStorage.getItem(KEY) || ''); }catch(e){} S = blank(); try{ renderAll(); }catch(e){} toast('Your saved data couldn\'t be read; it was put aside and the page started fresh'); }
 if(GC_CODE && !SKIP){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SRC === 'selftest') gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); document.head.appendChild(gs); }
 (function(){
   var q = new URLSearchParams(location.search), via = cleanVia(q.get('via')), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   if(via.indexOf('selftest') === 0){   /* every funnel event once as "<event>.<selftest tag>", plus the landing event: checks delivery from a real browser */
-    gcCount('via-' + via); Object.keys(FUNNEL_EV).forEach(function(n){ gcCount(n + '.' + via); }); return; }
+    gcCount('via-' + via); Object.keys(FUNNEL_EV).forEach(function(n){ gcCount(n + '.' + via); }); U_ALL.forEach(function(n){ gcCount(n + '.' + via); }); return; }
   /* the landing event waits for a person (a link scanner that opens the page and leaves never sends it), once per browser per code */
   whenHuman(function(){
     var sentV = lsGet('fo.viasent', []); if(!Array.isArray(sentV)) sentV = [];
