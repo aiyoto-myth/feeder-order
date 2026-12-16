@@ -494,13 +494,14 @@ function eff(){ return isPro() || S.eaters.length <= FREE_EATERS ? S : Object.as
 
 /* ---------- Pro ---------- */
 var SITE = 'https://samsbench.com/feeder-order/';
-/* Whop product prod_dZLXmgkfe4wwK (12-04, suggested prices, awaiting user review): $19 once or $9 a year. ?a=<affiliate> uses the plan links. */
-var CHECKOUT_PLAN = 'plan_f1hHuzjmn66aA', CHECKOUT_PLAN_YEAR = 'plan_n0EemH0baOlz6';
-var CHECKOUT_REDIRECT = 'https://whop.com/checkout/ch_ssvOC3ASyphZQa6/';   // lifetime, returns to SITE?bought=1#proSec
-var CHECKOUT_YEAR = 'https://whop.com/checkout/ch_S9RX11gn9jpO7hg/';       // yearly, same return
+/* Whop product prod_dZLXmgkfe4wwK. 12-17 (user 12-16): Pro is first month free, then $3 a month, the only plan for sale.
+   The old plans ($19 once plan_f1hHuzjmn66aA, $9 a year plan_n0EemH0baOlz6) are no longer offered; their buyers stay Pro
+   (verify still answers valid for them, the yearly one until its year is up). ?a=<affiliate> uses the plan link. */
+var CHECKOUT_PLAN = 'plan_NHOpaKd6VuFd8';
+var CHECKOUT_REDIRECT = 'https://whop.com/checkout/ch_i2KO6uanm5dKuIO/';   // monthly, returns to SITE?bought=1#proSec
 var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
 var APP_KEY = 'feeder-order';
-var PRICE = '$19', PRICE_YEAR = '$9';
+var PRICE = '$3';
 var GIFT_OK = {};
 function giftAsk(h){ return fetch(VERIFY_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }
 var PRO = {key:'', kind:''};
@@ -512,16 +513,17 @@ function affCode(){
   try{ if(a) localStorage.setItem('fo.aff', JSON.stringify({a:a, t:Date.now()})); else { var s = JSON.parse(localStorage.getItem('fo.aff') || 'null'); a = s && s.a && Date.now() - s.t < 60 * 864e5 ? s.a : ''; } }catch(e){}
   return a;
 }
-function buyUrl(year){
-  var a = affCode(), plan = year ? CHECKOUT_PLAN_YEAR : CHECKOUT_PLAN, ch = year ? CHECKOUT_YEAR : CHECKOUT_REDIRECT;
+function buyUrl(){
+  var a = affCode(), plan = CHECKOUT_PLAN, ch = CHECKOUT_REDIRECT;
   if(!plan) return '';
   return a ? 'https://whop.com/checkout/' + plan + '?a=' + encodeURIComponent(a) : (ch || 'https://whop.com/checkout/' + plan);
 }
-/* a Pro unlocked by email is checked again every 30 days, so a yearly plan that was cancelled stops; a failed check changes nothing */
+/* a Pro unlocked by email is checked again every 7 days (12-17: was 30; Pro is now monthly), so a cancelled or lapsed monthly or
+   yearly plan stops (event pro-lapsed); a failed check changes nothing. Gift codes are never re-checked. */
 function recheckPro(){
   if(!PRO.key || PRO.key.indexOf('gift:') === 0 || PRO.key.indexOf('@') < 0) return;
-  if(Date.now() - (+PRO.checked || 0) < 30 * 864e5) return;
-  verifyLicense(PRO.key).then(function(j){ if(j.valid){ PRO.checked = Date.now(); PRO.kind = j.kind || PRO.kind; lsSet(PROKEY, PRO); } else { PRO = {key:'', kind:''}; lsSet(PROKEY, PRO); renderAll(); } }, function(){});
+  if(Date.now() - (+PRO.checked || 0) < 7 * 864e5) return;
+  verifyLicense(PRO.key).then(function(j){ if(j.valid){ PRO.checked = Date.now(); PRO.kind = j.kind || PRO.kind; lsSet(PROKEY, PRO); } else { PRO = {key:'', kind:''}; lsSet(PROKEY, PRO); track('pro-lapsed'); renderAll(); } }, function(){});
 }
 function checkGift(code){
   var c = String(code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').replace(/^-+|-+$/g, '');
@@ -567,7 +569,7 @@ var SRC = (function(){
 function shareLink(){ var s = seenVias(), own = s.length ? String(s[s.length - 1]) : ''; return SITE + '?via=' + (/^(fo\d{3}|fob\d{4})$/.test(own) ? own + '-s' : 'share'); }
 var FUNNEL_EV = {'example':1, 'tool-start':1, 'eater-added':1, 'bag-added':1, 'prices-added':1, 'order-shown':1, 'freeship-tip':1, 'freeship-add':1,
   'order-copy':1, 'order-print':1, 'order-placed':1, 'order-received':1, 'fed-logged':1, 'return-visit':1, 'limit-eaters':1, 'limit-supplier':1,
-  'pro-view':1, 'buy-click':1, 'buy-life':1, 'buy-year':1, 'bought-return':1, 'pro-unlocked':1, 'pro-unlocked-gift':1, 'unlock-fail':1, 'share-copy':1, 'backup':1, 'restore':1};
+  'pro-view':1, 'buy-click':1, 'bought-return':1, 'pro-lapsed':1, 'pro-unlocked':1, 'pro-unlocked-gift':1, 'unlock-fail':1, 'share-copy':1, 'backup':1, 'restore':1};
 var GCQ = [], GCBUSY = false, ONCE = {};
 var SKIP = (function(){ try{ return localStorage.getItem('skipgc') === 't'; }catch(e){ return false; } })();
 function gcDrain(){ if(!GCQ.length){ GCBUSY = false; return; } GCBUSY = true;
@@ -832,12 +834,11 @@ window.addEventListener('beforeprint', function(){ try{ renderPrint(plansNow().a
 function renderPro(){
   var el = $('proSec');
   if(isPro()){ el.innerHTML = '<h2>Pro is on</h2><p class="on">Every group you keep, up to three suppliers compared, and print without our footer. Thanks for buying.</p>'; return; }
-  var u = buyUrl(false), uy = buyUrl(true);
+  var u = buyUrl();
   el.innerHTML = '<h2>Feeder Order Pro</h2>'
     + '<ul><li>Plan every group you keep (free plans ' + FREE_EATERS + ')</li><li>Compare up to three suppliers, shipping included, and order from the cheapest</li><li>Print the order without our footer</li></ul>'
     + '<div class="plans">'
-    + '<div class="plan"><b>' + PRICE + ' once</b>Pay once, keep it.' + (u ? '<br><a class="btn" data-buy="life" href="' + esc(u) + '" target="_blank" rel="noopener">Get Pro for ' + PRICE + '</a>' : '<br><b style="font-size:16px">Checkout opens soon.</b>') + '</div>'
-    + '<div class="plan"><b>' + PRICE_YEAR + ' a year</b>Cancel any time.' + (uy ? '<br><a class="btn" data-buy="year" href="' + esc(uy) + '" target="_blank" rel="noopener">Get Pro for ' + PRICE_YEAR + '/year</a>' : '<br><b style="font-size:16px">Checkout opens soon.</b>') + '</div>'
+    + '<div class="plan"><b>' + PRICE + ' a month</b>First month free. Cancel any time; cancel before the free month is up and you pay nothing.' + (u ? '<br><a class="btn" data-buy="month" href="' + esc(u) + '" target="_blank" rel="noopener">Try Pro free for a month</a>' : '<br><b style="font-size:16px">Checkout opens soon.</b>') + '</div>'
     + '</div>'
     + '<div class="prorow"><div><label class="f" for="licKey">Got a gift code, or already bought? Enter the code, or the email you paid with</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@example.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="note" id="licNote" aria-live="polite"></p>';
 }
@@ -983,9 +984,9 @@ document.addEventListener('click', function(ev){
     var blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'}), url = URL.createObjectURL(blob), l = document.createElement('a');
     l.href = url; l.download = 'feeder-order-' + todayStr() + '.json'; document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); }, 500); track('backup'); uExport(false); return; }
   if(t.id === 'btnLic'){ unlock(); return; }
-  var buy = t.closest && t.closest('a[data-buy]'); if(buy){ trackOnce('buy-click'); trackOnce(buy.dataset.buy === 'year' ? 'buy-year' : 'buy-life'); return; }
+  var buy = t.closest && t.closest('a[data-buy]'); if(buy){ trackOnce('buy-click'); return; }
 });
-document.addEventListener('auxclick', function(e){ var a = e.button === 1 && e.target.closest && e.target.closest('a[data-buy]'); if(a){ trackOnce('buy-click'); trackOnce(a.dataset.buy === 'year' ? 'buy-year' : 'buy-life'); } });
+document.addEventListener('auxclick', function(e){ var a = e.button === 1 && e.target.closest && e.target.closest('a[data-buy]'); if(a){ trackOnce('buy-click'); } });
 $('fileRestore').addEventListener('change', function(ev){
   var f = ev.target.files && ev.target.files[0]; if(!f) return;
   var r = new FileReader(); r.onload = function(){ var o = null; try{ o = tidy(JSON.parse(r.result)); }catch(e){}
