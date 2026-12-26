@@ -859,7 +859,7 @@ function orderText(P){
 }
 function csvCell(v){
   var s = String(v == null ? '' : v);
-  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if(/^[ \t]*[=+\-@]|^[\t\r]/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function orderCsv(P){
@@ -1013,7 +1013,7 @@ document.addEventListener('click', function(ev){
       P.sup.extra = P.sup.extra || {}; P.sup.extra[tp.k] = tp.extra; if(!ex) track('freeship-add'); changed('sup'); toast('Added ' + tp.n + ' ' + sizePl(tp.k) + ': shipping is free now'); return; }
     if(act === 'loadEx'){ enterExample(); return; }
     if(act === 'copyOrder'){ var P2 = plansNow().active; if(!P2.any){ toast('Nothing to order right now'); return; } copyText(orderText(P2)).then(function(ok){ toast(ok ? 'Order copied: paste it into the supplier\'s form or an email' : 'Copy didn\'t work: select the order and copy it'); }); if(!ex){ track('order-copy'); uExport(false); } return; }
-    if(act === 'csvOrder'){ var Pcsv = plansNow().active; if(!Pcsv.any){ toast('Nothing to order right now'); return; } var cb = new Blob([orderCsv(Pcsv)], {type:'text/csv;charset=utf-8'}), cu = URL.createObjectURL(cb), ca = document.createElement('a'); ca.href = cu; ca.download = 'feeder-order-' + todayStr() + '.csv'; document.body.appendChild(ca); ca.click(); setTimeout(function(){ URL.revokeObjectURL(cu); ca.remove(); }, 500); if(!ex) uExport(false); toast('Order CSV downloaded'); return; }
+    if(act === 'csvOrder'){ var Pcsv = plansNow().active; if(!Pcsv.any){ toast('Nothing to order right now'); return; } var cb = new Blob(['\uFEFF' + orderCsv(Pcsv)], {type:'text/csv;charset=utf-8'}), cu = URL.createObjectURL(cb), ca = document.createElement('a'); ca.href = cu; ca.download = 'feeder-order-' + todayStr() + '.csv'; ca.hidden = true; ca.tabIndex = -1; ca.setAttribute('aria-hidden', 'true'); document.body.appendChild(ca); ca.click(); setTimeout(function(){ URL.revokeObjectURL(cu); ca.remove(); }, 500); if(!ex) uExport(false); toast('Order CSV downloaded'); return; }
     if(act === 'printOrder'){ if(!plansNow().active.any){ toast('Nothing to order right now'); return; } renderPrint(plansNow().active); if(!ex){ track('order-print'); uExport(false); } window.print(); return; }
     if(act === 'placed'){ var P3 = plansNow().active, items = {}, n3 = 0; P3.rows.forEach(function(r){ if(r.order > 0){ items[r.k] = r.order; n3 += r.order; } }); if(!n3){ toast('Nothing to order right now'); return; }
       var exSnap = JSON.stringify(P3.sup.extra || {}), oid = nid('o');
@@ -1039,7 +1039,7 @@ document.addEventListener('click', function(ev){
   if(t.id === 'btnShare'){ copyText(shareLink()).then(function(ok){ toast(ok ? 'Link copied' : shareLink()); }); if(!lsGet('fo.shared', 0)){ lsSet('fo.shared', Date.now()); track('share-copy'); } uExport(true); return; }
   if(t.id === 'btnBackup'){ if(S.example){ toast('Leave the example first: this saves your own data'); return; }
     var blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'}), url = URL.createObjectURL(blob), l = document.createElement('a');
-    l.href = url; l.download = 'feeder-order-' + todayStr() + '.json'; document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); }, 500); track('backup'); uExport(false); return; }
+    l.href = url; l.download = 'feeder-order-' + todayStr() + '.json'; l.hidden = true; l.tabIndex = -1; l.setAttribute('aria-hidden', 'true'); document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); }, 500); track('backup'); uExport(false); return; }
   if(t.id === 'btnLic'){ unlock(); return; }
   var buy = t.closest && t.closest('a[data-buy]'); if(buy){ trackOnce('buy-click'); return; }
 });
