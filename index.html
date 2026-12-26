@@ -12,6 +12,7 @@
 <meta property="og:url" content="https://samsbench.com/feeder-order/">
 <meta property="og:image" content="https://samsbench.com/feeder-order/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f1e29'/%3E%3Crect x='4' y='7' width='24' height='20' rx='3' fill='%23fbfdfe'/%3E%3Crect x='4' y='7' width='24' height='6' rx='2' fill='%23d3e2e9'/%3E%3Crect x='7' y='15' width='18' height='6' rx='1' fill='%23f0e2b0' transform='rotate(-2 16 18)'/%3E%3Cpath d='M10 18h12' stroke='%2314181c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
@@ -156,6 +157,10 @@ table.ord .why{font-size:13px;display:block;color:var(--red);font-weight:600}
 .prorow > div{flex:1 1 240px}
 .prorow label.f{color:var(--white)}
 .pro .on{font-size:17px}
+.pro .freeNote{font-size:14.5px;opacity:.92;margin:0 0 10px}
+.pro .err{color:#ffd2c4;font-weight:700}
+.pro .ok{color:#bff0cf;font-weight:700}
+.unsaved{background:var(--red-bg);border:2px solid var(--red);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:15px}
 .share{border:2px solid var(--ink);border-radius:10px;padding:12px 14px;background:var(--white);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .share p{margin:0;flex:1 1 280px}
 footer{margin-top:26px;font-size:14px;max-width:80ch}
@@ -194,9 +199,11 @@ footer p{margin:6px 0}
 @media print{
   body{background:#fff}
   body > *:not(#printSheet){display:none !important}
-  #printSheet{display:block;font-family:var(--sans);color:#000}
-  #printSheet table{width:100%;border-collapse:collapse}
-  #printSheet td,#printSheet th{border-bottom:1px solid #999;padding:5px;text-align:left}
+  #printSheet{display:block;font-family:var(--sans);color:#000;font-size:11pt;line-height:1.4}
+  #printSheet h2{margin:0 0 4px;font-size:16pt}
+  #printSheet table{width:100%;border-collapse:collapse;margin:10px 0}
+  #printSheet td,#printSheet th{border-bottom:1px solid #999;padding:5px 6px;text-align:left}
+  #printSheet th.num,#printSheet td.num{text-align:right;font-variant-numeric:tabular-nums}
 }
 </style>
 </head>
@@ -208,10 +215,11 @@ footer p{margin:6px 0}
   </div>
   <div>
     <p class="lede">List who eats what. See how many of each size to buy, rounded to your supplier's packs, and how many days the freezer has left.</p>
-    <div class="toprow"><button class="btn" type="button" id="btnExample">Try it with an example collection</button></div>
+    <div class="toprow"><button class="btn" type="button" id="btnExample">Load realistic sample</button><a class="btn small" href="#proSec" style="align-self:center">Pro</a></div>
   </div>
 </header>
-<div class="exbar" id="exbar"><span><b>This is an example collection.</b> Nothing you change here is saved.</span><button class="btn small" type="button" id="btnLeaveEx">Back to my own</button></div>
+<div class="unsaved" id="unsaved" role="alert" hidden><b>This browser isn't saving your data.</b> Private mode or full storage may clear your list when you close the tab — use "Save a backup file" at the bottom to keep a copy.</div>
+<div class="exbar" id="exbar"><span><b>This is a realistic sample collection.</b> Nothing you change here is saved over your own list.</span><button class="btn small" type="button" id="btnLeaveEx">Clear sample / start mine</button></div>
 
 <section class="box" id="secEat">
   <div class="hd"><span class="n">1</span><h2>Who eats what</h2><p>One line per group that eats the same size on the same schedule (e.g. "adult females, 9, medium rat, every 14 days").</p></div>
@@ -242,7 +250,7 @@ footer p{margin:6px 0}
   <div class="bd">
     <div class="slipwrap">
       <div><div id="slip"></div>
-        <div class="actions" id="ordActs" hidden><button class="btn dark" type="button" data-act="copyOrder">Copy the order</button><button class="btn" type="button" data-act="printOrder">Print</button><button class="btn" type="button" data-act="placed">I placed this order</button></div>
+        <div class="actions" id="ordActs" hidden><button class="btn dark" type="button" data-act="copyOrder">Copy the order</button><button class="btn" type="button" data-act="csvOrder">Export CSV</button><button class="btn" type="button" data-act="printOrder">Print</button><button class="btn" type="button" data-act="placed">I placed this order</button></div>
 </div>
       <div class="settings">
         <div><label class="f" for="setWeeks">This order should last (weeks)</label><input type="number" id="setWeeks" min="1" max="52" step="1"></div>
@@ -263,7 +271,7 @@ footer p{margin:6px 0}
 
 <footer>
   <p>Your collection, freezer and prices stay in this browser. Nothing is sent anywhere. <button class="btn small" type="button" id="btnBackup">Save a backup file</button> <label class="btn small" for="fileRestore" style="display:inline-block">Restore from a file</label><input type="file" id="fileRestore" accept=".json,application/json" hidden></p>
-  <p>Made by Sam at <a href="https://samsbench.com/?via=fo-footer">samsbench.com</a>, small tools for small shops.</p>
+  <p>Made by Sam at <a href="https://samsbench.com/?via=fo-footer">All tools at samsbench.com</a>, small tools for small shops.</p>
   <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p>
 </footer>
 </div>
@@ -343,8 +351,10 @@ function tidy(o){
   return T;
 }
 function clampInt(v, lo, hi, d){ var n = Math.round(num(v, d)); return Math.min(hi, Math.max(lo, n)); }
+var UNSAVED = false;
+function renderUnsaved(){ var b = $('unsaved'); if(b) b.hidden = !UNSAVED; }
 function load(){ var o = tidy(lsGet(KEY, null)); if(!o) return false; S = o; return true; }
-function save(){ if(!S.example) lsSet(KEY, S); }
+function save(){ if(!S.example){ var was = UNSAVED; UNSAVED = !lsSet(KEY, S); if(UNSAVED !== was) renderUnsaved(); } }
 
 /* ---------- the maths ----------
    Snakes eat in batches: a group of n eats n x per on its feeding day, every `every` days. The next feeding day is `lastFed + every`
@@ -392,17 +402,28 @@ function bestPacks(q, tiers){
   tiers = (tiers || []).filter(function(t){ return t && t.n >= 1 && t.p >= 0 && isFinite(t.p); });
   if(q <= 0) return {count:0, cost:0, packs:[]};
   if(!tiers.length) return {count:q, cost:null, packs:[]};
-  var maxN = Math.max.apply(null, tiers.map(function(t){ return t.n; })), lim = q + maxN, best = [{c:0, k:0, from:-1, t:-1}];
+  var maxN = Math.max.apply(null, tiers.map(function(t){ return t.n; }));
+  var preIdx = -1, preK = 0;
+  if(q > 25000){
+    /* For extreme quantities, peel off lowest unit-cost packs first so DP stays instant */
+    for(var j = 0; j < tiers.length; j++){
+      if(preIdx < 0 || (tiers[j].p / tiers[j].n) < (tiers[preIdx].p / tiers[preIdx].n) - 1e-12 || (Math.abs((tiers[j].p / tiers[j].n) - (tiers[preIdx].p / tiers[preIdx].n)) < 1e-12 && tiers[j].n > tiers[preIdx].n)) preIdx = j;
+    }
+    var keep = Math.max(maxN * 4, 2000);
+    if(q > keep){ preK = Math.floor((q - keep) / tiers[preIdx].n); q -= preK * tiers[preIdx].n; }
+  }
+  var lim = q + maxN, best = [{c:0, k:0, from:-1, t:-1}];
   for(var x = 1; x <= lim; x++){ best[x] = null;
     for(var i = 0; i < tiers.length; i++){ var pr = x - tiers[i].n; if(pr < 0) continue; var b = best[pr]; if(!b) continue;
       var c = b.c + tiers[i].p, k = b.k + 1, cur = best[x];
       if(!cur || c < cur.c - 1e-9 || (Math.abs(c - cur.c) < 1e-9 && k < cur.k)) best[x] = {c:c, k:k, from:pr, t:i}; } }
   var pick = -1;
   for(var y = q; y <= lim; y++){ var b2 = best[y]; if(!b2) continue; if(pick < 0 || b2.c < best[pick].c - 1e-9) pick = y; }
-  if(pick < 0) return {count:q, cost:null, packs:[]};
+  if(pick < 0) return {count:q + (preK > 0 ? preK * tiers[preIdx].n : 0), cost:null, packs:[]};
   var cnt = {}, z = pick; while(z > 0){ var bz = best[z]; cnt[bz.t] = (cnt[bz.t] || 0) + 1; z = bz.from; }
+  if(preK > 0) cnt[preIdx] = (cnt[preIdx] || 0) + preK;
   var packs = Object.keys(cnt).map(function(i){ return {n:tiers[i].n, p:tiers[i].p, k:cnt[i]}; }).sort(function(a, b){ return b.n - a.n; });
-  return {count:pick, cost:best[pick].c, packs:packs};
+  return {count:pick + (preK > 0 ? preK * tiers[preIdx].n : 0), cost:best[pick].c + (preK > 0 ? preK * tiers[preIdx].p : 0), packs:packs};
 }
 function tiersFor(sup, k){ var a = (sup.prices || {})[k]; if(!Array.isArray(a)) return []; return a.map(function(t){ return {n:Math.round(num(t && t.n, 0)), p:num(t && t.p, NaN)}; }).filter(function(t){ return t.n >= 1 && isFinite(t.p) && t.p >= 0; }); }
 function halfTiers(sup, k){ var a = (sup.prices || {})[k]; return Array.isArray(a) && a.some(function(t){ return t && (String(t.p).trim() !== '') !== (String(t.n).trim() !== ''); }); }
@@ -769,7 +790,7 @@ function renderOrder(){
       + Object.keys(o.items).map(function(k){ return o.items[k] + ' ' + esc(o.items[k] === 1 ? sizeName(k, S) : sizePl(k)); }).join(', ')
       + (od ? '. Over ' + OVERDUE + ' days ago, so it no longer counts as stock.' : '. Counts as stock below.')
       + '<div class="actions"><button class="btn small dark" type="button" data-act="received" data-o="' + esc(o.id) + '">It arrived: put it in the freezer</button><button class="btn small" type="button" data-act="cancelPending" data-o="' + esc(o.id) + '">Take it off (not ordered, or already added as a bag)</button></div></div>'; }).join('');
-  if(!eat.length){ setHTML($('slip'), pend + '<div class="empty">Add at least one group in step 1 (how many, the size, every how many days) and the order shows up here.</div>'); setHTML($('cmp'), ''); setHTML($('costs'), ''); $('ordActs').hidden = true; return; }
+  if(!eat.length){ setHTML($('slip'), pend + '<div class="empty">Add at least one group in step 1 (how many, the size, every how many days) and the order shows up here.<div class="actions" style="margin-top:10px"><button class="btn small" type="button" data-act="loadEx">Load realistic sample</button></div></div>'); setHTML($('cmp'), ''); setHTML($('costs'), ''); $('ordActs').hidden = true; return; }
   var until = addDays(t, P.cover - 1);
   h += pend;
   h += '<div class="slip"><h3>' + (live.length ? 'Anything more to order' : 'Order') + (P.sup.name ? ' from ' + esc(P.sup.name) : '') + '</h3><p class="sub">Covers every feeding from today through ' + nice(until, true) + ' (' + S.weeks + ' ' + plural(S.weeks, 'week') + ' + ' + S.spare + ' spare days), after what\'s in the freezer' + (live.length ? ' and on order' : '') + '.</p>';
@@ -821,10 +842,28 @@ function orderText(P){
   if(P.priced) lines.push('', 'Feeders ' + money(P.sub) + ', shipping ' + money(P.ship) + ', total ' + money(P.total));
   return lines.join('\n');
 }
+function csvCell(v){
+  var s = String(v == null ? '' : v);
+  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function orderCsv(P){
+  var lines = [['Size','Eaten in period','In freezer / on order','Needed','Order qty','Packs','Cost'].map(csvCell).join(',')];
+  P.rows.forEach(function(r){
+    if(!r.order && !r.use) return;
+    lines.push([sizeName(r.k, S), r.use, r.have + r.coming, r.need, r.order, r.packs.map(function(p){ return p.k + ' x ' + p.n; }).join(' + '), r.order && r.cost != null ? money(r.cost) : ''].map(csvCell).join(','));
+  });
+  if(P.priced){
+    lines.push(['Feeders subtotal','','','','','',money(P.sub)].map(csvCell).join(','));
+    lines.push(['Shipping','','','','','',money(P.ship)].map(csvCell).join(','));
+    lines.push(['Total','','','','','',money(P.total)].map(csvCell).join(','));
+  }
+  return lines.join('\r\n') + '\r\n';
+}
 function renderPrint(P){
   if(!P || !P.any){ $('printSheet').innerHTML = '<p>Nothing to order right now.</p>'; return; }
-  var h = '<h2>' + esc(orderText(P).split('\n')[0]) + '</h2><table><thead><tr><th>Size</th><th>Order</th><th>Packs</th><th>Cost</th></tr></thead><tbody>';
-  P.rows.forEach(function(r){ if(!r.order) return; h += '<tr><td>' + esc(sizeName(r.k, S)) + '</td><td>' + r.order + '</td><td>' + esc(r.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ')) + '</td><td>' + (r.cost == null ? '' : money(r.cost)) + '</td></tr>'; });
+  var h = '<h2>' + esc(orderText(P).split('\n')[0]) + '</h2><table><thead><tr><th>Size</th><th class="num">Order</th><th>Packs</th><th class="num">Cost</th></tr></thead><tbody>';
+  P.rows.forEach(function(r){ if(!r.order) return; h += '<tr><td>' + esc(sizeName(r.k, S)) + '</td><td class="num">' + r.order + '</td><td>' + esc(r.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ')) + '</td><td class="num">' + (r.cost == null ? '' : money(r.cost)) + '</td></tr>'; });
   h += '</tbody></table>' + (P.priced ? '<p>Feeders ' + money(P.sub) + ' · shipping ' + money(P.ship) + ' · <b>total ' + money(P.total) + '</b></p>' : '') + (isPro() ? '' : '<p>Made with Feeder Order · samsbench.com/feeder-order</p>');
   $('printSheet').innerHTML = h;
 }
@@ -836,9 +875,10 @@ function renderPro(){
   if(isPro()){ el.innerHTML = '<h2>Pro is on</h2><p class="on">Every group you keep, up to three suppliers compared, and print without our footer. Thanks for buying.</p>'; return; }
   var u = buyUrl();
   el.innerHTML = '<h2>Feeder Order Pro</h2>'
-    + '<ul><li>Plan every group you keep (free plans ' + FREE_EATERS + ')</li><li>Compare up to three suppliers, shipping included, and order from the cheapest</li><li>Print the order without our footer</li></ul>'
+    + '<p class="freeNote"><b>Free forever:</b> up to ' + FREE_EATERS + ' feeding groups, unlimited freezer bags, 1 supplier with pack-size &amp; free-shipping optimization, feeding-day log, and Copy/CSV/Print export.</p>'
+    + '<ul><li>Plan every group you keep (no ' + FREE_EATERS + '-group cap)</li><li>Compare up to three suppliers side by side, shipping included, and order from the cheapest</li><li>Print the order without our footer</li></ul>'
     + '<div class="plans">'
-    + '<div class="plan"><b>' + PRICE + ' a month</b>First month free. Cancel any time; cancel before the free month is up and you pay nothing.' + (u ? '<br><a class="btn" data-buy="month" href="' + esc(u) + '" target="_blank" rel="noopener">Try Pro free for a month</a>' : '<br><b style="font-size:16px">Checkout opens soon.</b>') + '</div>'
+    + '<div class="plan"><b>' + PRICE + ' a month</b>First month free. Cancel any time; cancel before the free month is up and you pay nothing.' + (u ? '<br><a class="btn" data-buy="month" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Try Pro free for a month</a>' : '<br><b style="font-size:16px">Checkout opens soon.</b>') + '</div>'
     + '</div>'
     + '<div class="prorow"><div><label class="f" for="licKey">Got a gift code, or already bought? Enter the code, or the email you paid with</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@example.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="note" id="licNote" aria-live="polite"></p>';
 }
@@ -956,7 +996,9 @@ document.addEventListener('click', function(ev){
     if(act === 'dropExtra'){ var Pd = plansNow().active; if(Pd.sup.extra) delete Pd.sup.extra[a.dataset.k]; changed('sup'); return; }
     if(act === 'takeTip'){ var P = plansNow().active; if(!P.tip || P.tip.none) return; var tp = P.tip;
       P.sup.extra = P.sup.extra || {}; P.sup.extra[tp.k] = tp.extra; if(!ex) track('freeship-add'); changed('sup'); toast('Added ' + tp.n + ' ' + sizePl(tp.k) + ': shipping is free now'); return; }
+    if(act === 'loadEx'){ enterExample(); return; }
     if(act === 'copyOrder'){ var P2 = plansNow().active; if(!P2.any){ toast('Nothing to order right now'); return; } copyText(orderText(P2)).then(function(ok){ toast(ok ? 'Order copied: paste it into the supplier\'s form or an email' : 'Copy didn\'t work: select the order and copy it'); }); if(!ex){ track('order-copy'); uExport(false); } return; }
+    if(act === 'csvOrder'){ var Pcsv = plansNow().active; if(!Pcsv.any){ toast('Nothing to order right now'); return; } var cb = new Blob([orderCsv(Pcsv)], {type:'text/csv;charset=utf-8'}), cu = URL.createObjectURL(cb), ca = document.createElement('a'); ca.href = cu; ca.download = 'feeder-order-' + todayStr() + '.csv'; document.body.appendChild(ca); ca.click(); setTimeout(function(){ URL.revokeObjectURL(cu); ca.remove(); }, 500); if(!ex) uExport(false); toast('Order CSV downloaded'); return; }
     if(act === 'printOrder'){ if(!plansNow().active.any){ toast('Nothing to order right now'); return; } renderPrint(plansNow().active); if(!ex){ track('order-print'); uExport(false); } window.print(); return; }
     if(act === 'placed'){ var P3 = plansNow().active, items = {}, n3 = 0; P3.rows.forEach(function(r){ if(r.order > 0){ items[r.k] = r.order; n3 += r.order; } }); if(!n3){ toast('Nothing to order right now'); return; }
       var exSnap = JSON.stringify(P3.sup.extra || {}), oid = nid('o');
@@ -986,6 +1028,7 @@ document.addEventListener('click', function(ev){
   if(t.id === 'btnLic'){ unlock(); return; }
   var buy = t.closest && t.closest('a[data-buy]'); if(buy){ trackOnce('buy-click'); return; }
 });
+document.addEventListener('keydown', function(e){ if(e.key === 'Enter' && e.target && e.target.id === 'licKey'){ e.preventDefault(); unlock(); } });
 document.addEventListener('auxclick', function(e){ var a = e.button === 1 && e.target.closest && e.target.closest('a[data-buy]'); if(a){ trackOnce('buy-click'); } });
 $('fileRestore').addEventListener('change', function(ev){
   var f = ev.target.files && ev.target.files[0]; if(!f) return;
@@ -1002,19 +1045,20 @@ function copyText(s){
 }
 function fallbackCopy(s){ var ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = false; try{ ok = document.execCommand('copy'); }catch(e){} ta.remove(); return ok; }
 function unlock(){
-  var k = ($('licKey').value || '').trim(), note = $('licNote'), btn = $('btnLic'); if(!k){ note.textContent = 'Enter the email you paid with, or your gift code.'; return; }
-  btn.disabled = true; note.textContent = 'Checking…';
+  var k = ($('licKey').value || '').trim(), note = $('licNote'), btn = $('btnLic');
+  if(!k){ note.className = 'note err'; note.textContent = 'Enter the email you paid with, or your gift code.'; return; }
+  btn.disabled = true; note.className = 'note'; note.textContent = 'Checking…';
   if(k.indexOf('@') < 0){
     checkGift(k).then(function(ok){ btn.disabled = false;
       if(ok){ PRO.key = 'gift:' + k.toUpperCase().replace(/[^A-Z0-9-]/g, ''); PRO.kind = 'lifetime'; lsSet(PROKEY, PRO); track('pro-unlocked-gift'); renderAll(); toast('Pro unlocked'); }
-      else { track('unlock-fail'); gcPlain('unlock-fail-gift'); note.textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.'; } })
-      .catch(function(){ btn.disabled = false; track('unlock-fail'); gcPlain('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
+      else { track('unlock-fail'); gcPlain('unlock-fail-gift'); note.className = 'note err'; note.textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.'; } })
+      .catch(function(){ btn.disabled = false; track('unlock-fail'); gcPlain('unlock-fail-net'); note.className = 'note err'; note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
     return;
   }
   verifyLicense(k).then(function(j){ btn.disabled = false;
     if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; PRO.checked = Date.now(); lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
-    else { track('unlock-fail'); gcPlain('unlock-fail-email'); note.textContent = 'No Pro purchase found for that email. Use the email on your Whop receipt; if it still fails, reply to the receipt and we will sort it out.'; }
-  }, function(){ btn.disabled = false; track('unlock-fail'); gcPlain('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
+    else { track('unlock-fail'); gcPlain('unlock-fail-email'); note.className = 'note err'; note.textContent = 'No Pro purchase found for that email. Use the email on your Whop receipt; if it still fails, reply to the receipt and we will sort it out.'; }
+  }, function(){ btn.disabled = false; track('unlock-fail'); gcPlain('unlock-fail-net'); note.className = 'note err'; note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
 }
 if('IntersectionObserver' in window){
   var BOUGHT = /[?&]bought=1/.test(location.search);
@@ -1033,6 +1077,7 @@ var lastSeen = +lsGet('fo.seen', 0); lsSet('fo.seen', Date.now());
 if(had && S.eaters.some(eaterOk)){ started = true; if(lastSeen && Date.now() - lastSeen > 6 * 3600e3) whenHuman(function(){ trackOnce('return-visit'); }); }
 (function(){ var own = !!had && uOwnAny(S); uDay(own, true); if(own && uGroups(S) > 0) uSize(uGroups(S)); })();   // u-return, and the band of data saved before this visit
 try{ renderAll(); }catch(err){ try{ localStorage.setItem('fo.v1.broken', localStorage.getItem(KEY) || ''); }catch(e){} S = blank(); try{ renderAll(); }catch(e){} toast('Your saved data couldn\'t be read; it was put aside and the page started fresh'); }
+(function(){ try{ localStorage.setItem('fo.probe', '1'); localStorage.removeItem('fo.probe'); }catch(e){ UNSAVED = true; } renderUnsaved(); })();
 if(GC_CODE && !SKIP){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SRC === 'selftest') gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); document.head.appendChild(gs); }
 (function(){
   var q = new URLSearchParams(location.search), via = cleanVia(q.get('via')), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
@@ -1045,7 +1090,7 @@ if(GC_CODE && !SKIP){ var gs = document.createElement('script'); gs.async = true
     if(UNSHARE) gcCount('unshare-' + UNSHARE); if(af) track('aff-' + af); });
   if(q.get('bought') === '1') trackOnce('bought-return');
   if(q.get('bought') === '1' && !isPro()){
-    setTimeout(function(){ var ln = $('licNote'), lk = $('licKey'); if(ln) ln.textContent = 'Thanks! Enter the email you just used on Whop and press Unlock Pro.'; $('proSec').scrollIntoView(); if(lk) lk.focus(); }, 400);
+    setTimeout(function(){ var ln = $('licNote'), lk = $('licKey'); if(ln){ ln.className = 'note ok'; ln.textContent = 'Thanks! Enter the email you just used on Whop and press Unlock Pro.'; } $('proSec').scrollIntoView(); if(lk) lk.focus(); }, 400);
   }
 })();
 /* ---------- paid pass-on links (11-30; the same block in 15 tools, only its last line differs) ----------
