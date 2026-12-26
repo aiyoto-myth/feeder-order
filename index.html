@@ -292,7 +292,6 @@ footer a{text-underline-offset:3px}
 </div>
 <div id="printSheet"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<datalist id="sizeList"></datalist>
 
 <script>
 (function(){
@@ -311,7 +310,7 @@ function plural(n, a, b){ return n === 1 ? a : (b || a + 's'); }
 /* ---------- dates: local calendar days as YYYY-MM-DD; all day maths in UTC so DST can't shift a day ---------- */
 var NOW = null;   // tests can pin "today"
 function todayStr(){ var d = NOW ? new Date(NOW) : new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-function dnum(s){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : NaN; }
+function dnum(s){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); if(!m) return NaN; var y = +m[1], mo = +m[2] - 1, dy = +m[3], ms = Date.UTC(y, mo, dy), d = new Date(ms); return d.getUTCFullYear() === y && d.getUTCMonth() === mo && d.getUTCDate() === dy ? ms / 864e5 : NaN; }
 function dstr(n){ var d = new Date(n * 864e5); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
 function addDays(s, k){ return dstr(dnum(s) + k); }
 function daysBetween(a, b){ return dnum(b) - dnum(a); }
@@ -341,12 +340,12 @@ function tidy(o){
   if(!o || typeof o !== 'object' || o.v !== 1) return null;
   var T = Object.assign(blank(), o);
   if(!Array.isArray(T.eaters)) T.eaters = []; if(!Array.isArray(T.bags)) T.bags = []; if(!Array.isArray(T.sups)) T.sups = [];
-  T.eaters = T.eaters.filter(function(e){ return e && typeof e === 'object'; }).map(function(e){ var x = Object.assign(blankEater(), e);
+  T.eaters = T.eaters.filter(function(e){ return e && typeof e === 'object'; }).slice(0, 500).map(function(e){ var x = Object.assign(blankEater(), e);
     x.id = String(x.id || nid('e')); ['name', 'size', 'up'].forEach(function(f){ x[f] = String(x[f] == null ? '' : x[f]).slice(0, 60); });
     x.n = Math.min(MAXN, Math.max(0, Math.round(num(x.n, 0)))); x.per = Math.min(50, Math.max(0, Math.round(num(x.per, 1)))); x.every = Math.min(365, Math.max(1, Math.round(num(x.every, 7))));
     if(!okDate(x.upOn)) x.upOn = ''; if(!okDate(x.lastFed)) x.lastFed = ''; return x; });
-  T.bags = T.bags.filter(function(b){ return b && typeof b === 'object'; }).map(function(b){ return {id:String(b.id || nid('b')), size:String(b.size || '').slice(0, 60), qty:Math.min(1e5, Math.max(0, Math.round(num(b.qty, 0)))), date:okDate(b.date) ? b.date : todayStr()}; });
-  T.sups = T.sups.filter(function(s){ return s && typeof s === 'object'; }).map(function(s){
+  T.bags = T.bags.filter(function(b){ return b && typeof b === 'object'; }).slice(0, 500).map(function(b){ return {id:String(b.id || nid('b')), size:String(b.size || '').slice(0, 60), qty:Math.min(1e5, Math.max(0, Math.round(num(b.qty, 0)))), date:okDate(b.date) ? b.date : todayStr()}; });
+  T.sups = T.sups.filter(function(s){ return s && typeof s === 'object'; }).slice(0, MAX_SUPS).map(function(s){
     var x = Object.assign(blankSup(), s), pr = {}; x.id = String(x.id || nid('s'));
     ['name', 'ship', 'freeAt'].forEach(function(f){ x[f] = String(x[f] == null ? '' : x[f]).slice(0, 60); }); x.days = clampInt(x.days, 0, 30, 3);
     if(x.prices && typeof x.prices === 'object') Object.keys(x.prices).forEach(function(k){ var a = x.prices[k]; if(!Array.isArray(a)) return;
@@ -357,7 +356,7 @@ function tidy(o){
   if(!T.sups.length) T.sups = [blankSup()];
   T.weeks = clampInt(T.weeks, 1, 52, 12); T.spare = clampInt(T.spare, 0, 120, 14); T.limit = clampInt(T.limit, 1, 24, 6);
   var ords = Array.isArray(o.orders) ? o.orders.slice() : []; if(o.pending) ords.push(o.pending);
-  T.orders = ords.filter(function(p){ return p && typeof p === 'object' && okDate(p.date) && p.items && typeof p.items === 'object'; }).map(function(p){
+  T.orders = ords.filter(function(p){ return p && typeof p === 'object' && okDate(p.date) && p.items && typeof p.items === 'object'; }).slice(-100).map(function(p){
     var it = {}; Object.keys(p.items).forEach(function(k){ var v = Math.min(1e5, Math.round(num(p.items[k], 0))); if(v > 0) it[sizeKey(k)] = v; });
     return {id:String(p.id || nid('o')), date:p.date, sup:String(p.sup || '').slice(0, 60), items:it, total:num(p.total, 0)}; }).filter(function(p){ return Object.keys(p.items).length; });
   delete T.pending;
@@ -606,12 +605,13 @@ function shareLink(){ var s = seenVias(), own = s.length ? String(s[s.length - 1
 var FUNNEL_EV = {'example':1, 'tool-start':1, 'eater-added':1, 'bag-added':1, 'prices-added':1, 'order-shown':1, 'freeship-tip':1, 'freeship-add':1,
   'order-copy':1, 'order-print':1, 'order-placed':1, 'order-received':1, 'fed-logged':1, 'return-visit':1, 'limit-eaters':1, 'limit-supplier':1,
   'pro-view':1, 'buy-click':1, 'bought-return':1, 'pro-lapsed':1, 'pro-unlocked':1, 'pro-unlocked-gift':1, 'unlock-fail':1, 'share-copy':1, 'backup':1, 'restore':1};
-var GCQ = [], GCBUSY = false, ONCE = {};
+var GCQ = [], GCBUSY = false, GC_WAIT = 0, ONCE = {};
 var SKIP = (function(){ try{ return localStorage.getItem('skipgc') === 't'; }catch(e){ return false; } })();
 function gcDrain(){ if(!GCQ.length){ GCBUSY = false; return; } GCBUSY = true;
-  if(!(window.goatcounter && window.goatcounter.count)){ setTimeout(gcDrain, 500); return; }
+  if(!(window.goatcounter && window.goatcounter.count)){ if(++GC_WAIT > 40){ GCBUSY = false; return; } setTimeout(gcDrain, 500); return; }
+  GC_WAIT = 0;
   var n = GCQ.shift(); try{ window.goatcounter.count({path:n, title:n, event:true}); }catch(e){} setTimeout(gcDrain, 700); }
-function gcCount(name){ if(!GC_CODE || SKIP) return; GCQ.push(name); if(!GCBUSY){ GCBUSY = true; setTimeout(gcDrain, 1500); } }
+function gcCount(name){ if(!GC_CODE || SKIP) return; if(GCQ.length < 200) GCQ.push(name); if(!GCBUSY && GC_WAIT <= 40){ GCBUSY = true; setTimeout(gcDrain, 1500); } }
 function gcPlain(name){ if(SRC !== 'selftest') gcCount(name); }   // side counts (unlock-fail-*, gift-<sha8>) never leave a selftest
 function track(name){ if(SRC === 'selftest') return; gcCount(name); if(SRC && FUNNEL_EV[name]) gcCount(name + '.' + SRC); }
 /* once per tab */
@@ -619,9 +619,10 @@ function trackOnce(name){ if(ONCE[name]) return; ONCE[name] = 1; try{ if(session
 /* once per browser, ever: "this person did X at least once" (first group, first bag, first price, first order seen) */
 function trackEver(name){ if(SRC === 'selftest') return; if(ONCE['ever.' + name]) return; ONCE['ever.' + name] = 1; var seen = lsGet('fo.ever', {}); if(!seen || typeof seen !== 'object') seen = {}; if(seen[name]) return; seen[name] = Date.now(); lsSet('fo.ever', seen); track(name); }
 /* a person is here: set by a real pointer, key, scroll, wheel or touch. Counts a scanner could trigger wait for it. */
-var HUMAN = false, HUMAN_Q = [];
+var HUMAN = false, HUMAN_Q = [], HUMAN_EV = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 function whenHuman(fn){ if(HUMAN) fn(); else HUMAN_Q.push(fn); }
-['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(n){ window.addEventListener(n, function h(e){ if(HUMAN || (e && e.isTrusted === false)) return; HUMAN = true; var q = HUMAN_Q; HUMAN_Q = []; q.forEach(function(f){ try{ f(); }catch(e){} }); }, {capture:true, passive:true}); });
+function onHuman(e){ if(HUMAN || (e && e.isTrusted === false)) return; HUMAN = true; HUMAN_EV.forEach(function(n){ window.removeEventListener(n, onHuman, true); }); var q = HUMAN_Q; HUMAN_Q = []; q.forEach(function(f){ try{ f(); }catch(err){} }); }
+HUMAN_EV.forEach(function(n){ window.addEventListener(n, onHuman, {capture:true, passive:true}); });
 var started = false;
 function userEdit(){ if(S.example) return; if(!started){ started = true; trackEver('tool-start'); } U_EDITED = true; uCheck(); }
 /* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): extra u-* events next to the ones above, each once per tab;
@@ -826,7 +827,7 @@ function renderOrder(){
   if(P.any){
     h += '<div class="tot" aria-live="polite"><span>Feeders</span><span>' + (P.priced ? money(P.sub) : 'some prices missing') + '</span><span>Shipping' + (P.freeAt > 0 ? ' (free over ' + money(P.freeAt) + ')' : '') + '</span><span>' + (P.ship ? money(P.ship) : P.freeAt > 0 && P.priced ? 'free' : money(0)) + '</span>'
       + (P.priced ? '<span class="big">Total</span><span class="big">' + money(P.total) + '</span>' : '') + '</div>';
-    if(P.tip && !P.tip.none) h += '<div class="tip good">Order <b>' + P.tip.n + ' more ' + esc(sizePl(P.tip.k)) + '</b> (' + P.tip.count + ' in all: ' + P.tip.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ') + ') and shipping is free. That\'s ' + money(P.tip.add) + ' more now on feeders you\'d buy later anyway, instead of ' + money(P.tip.saves) + ' shipping; they\'d be eaten by ' + nice(P.tip.useBy, true) + ', inside your ' + S.limit + '-month limit.<br><button class="btn small" type="button" data-act="takeTip">Add them to the order</button></div>';
+    if(P.tip && !P.tip.none) h += '<div class="tip good">Order <b>' + P.tip.n + ' more ' + esc(sizePl(P.tip.k)) + '</b> (' + P.tip.count + ' in all: ' + P.tip.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ') + ') and shipping is free. That\'s ' + money(P.tip.add) + ' more now on feeders you\'d buy later anyway, instead of ' + money(P.tip.saves) + ' shipping; ' + (P.tip.useBy ? 'they\'d be eaten by ' + nice(P.tip.useBy, true) + ', inside' : 'still inside') + ' your ' + S.limit + '-month limit.<br><button class="btn small" type="button" data-act="takeTip">Add them to the order</button></div>';
     else if(P.tip && P.tip.none) h += '<div class="tip warn">You\'re ' + money(P.tip.gap) + ' short of free shipping. Topping up any one size that far would leave food in the freezer past ' + months(S.limit) + '.</div>';
   } else h += '<div class="tip good">Nothing to order: ' + (live.length ? 'the freezer and the orders on their way cover' : 'the freezer covers') + ' every feeding through ' + nice(until, true) + '.</div>';
   P.short.forEach(function(r){ h += '<div class="tip bad"><b>' + esc(sizePl(r.k)) + ':</b> ' + (r.left === 0 ? 'not enough for the next feeding' : 'short on ' + nice(addDays(t, r.left))) + '; an order takes about ' + P.lead + ' ' + plural(P.lead, 'day') + ' to arrive.</div>'; });
@@ -883,6 +884,7 @@ function renderPrint(P){
   $('printSheet').innerHTML = h;
 }
 window.addEventListener('beforeprint', function(){ try{ renderPrint(plansNow().active); }catch(e){} });   // Ctrl+P prints the order too
+window.addEventListener('afterprint', function(){ $('printSheet').innerHTML = ''; });
 
 /* ---------- Pro section ---------- */
 function renderPro(){
@@ -928,14 +930,15 @@ function renderAll(){ renderEaters(); renderBags(); renderSups(true); renderOrde
 
 /* Redraws replace the rows. While a pointer is down (a press that will become a click), the redraw waits until the press is over,
    so the button under the finger is still there for the click. The field the visitor is in gets focus and caret back afterwards. */
-var DRAWING = false, PTR = false, LATER = null;
+var DRAWING = false, PTR = false, LATER = [];
 var PTRT = null;
-document.addEventListener('pointerdown', function(){ PTR = true; clearTimeout(PTRT); PTRT = setTimeout(function(){ if(!PTR) return; PTR = false; if(LATER){ var f = LATER; LATER = null; redraw(f); } }, 1500); }, true);
-document.addEventListener('keydown', function(){ if(PTR){ PTR = false; if(LATER){ var f = LATER; LATER = null; setTimeout(function(){ redraw(f); }, 0); } } }, true);
-['pointerup', 'pointercancel'].forEach(function(n){ document.addEventListener(n, function(){ PTR = false; if(LATER) setTimeout(function(){ var f = LATER; LATER = null; if(f) redraw(f); }, 0); }, true); });
+function flushLater(){ if(!LATER.length) return; var q = LATER; LATER = []; redraw(function(){ q.forEach(function(f){ f(); }); }); }
+document.addEventListener('pointerdown', function(){ PTR = true; clearTimeout(PTRT); PTRT = setTimeout(function(){ if(!PTR) return; PTR = false; flushLater(); }, 1500); }, true);
+document.addEventListener('keydown', function(){ if(PTR){ PTR = false; clearTimeout(PTRT); setTimeout(flushLater, 0); } }, true);
+['pointerup', 'pointercancel'].forEach(function(n){ document.addEventListener(n, function(){ PTR = false; clearTimeout(PTRT); if(LATER.length) setTimeout(flushLater, 0); }, true); });
 function fieldKey(el){ if(!el || el === document.body || !el.id) return null; return '#' + el.id; }
 function redraw(fn){
-  if(PTR){ var prev = LATER; LATER = function(){ if(prev) prev(); fn(); }; return; }
+  if(PTR){ if(LATER.indexOf(fn) < 0) LATER.push(fn); return; }
   if(DRAWING){ setTimeout(function(){ redraw(fn); }, 0); return; }
   var a = document.activeElement, key = fieldKey(a), sel = null;
   try{ sel = [a.selectionStart, a.selectionEnd]; }catch(e){}
@@ -1013,7 +1016,7 @@ document.addEventListener('click', function(ev){
       P.sup.extra = P.sup.extra || {}; P.sup.extra[tp.k] = tp.extra; if(!ex) track('freeship-add'); changed('sup'); toast('Added ' + tp.n + ' ' + sizePl(tp.k) + ': shipping is free now'); return; }
     if(act === 'loadEx'){ enterExample(); return; }
     if(act === 'copyOrder'){ var P2 = plansNow().active; if(!P2.any){ toast('Nothing to order right now'); return; } copyText(orderText(P2)).then(function(ok){ toast(ok ? 'Order copied: paste it into the supplier\'s form or an email' : 'Copy didn\'t work: select the order and copy it'); }); if(!ex){ track('order-copy'); uExport(false); } return; }
-    if(act === 'csvOrder'){ var Pcsv = plansNow().active; if(!Pcsv.any){ toast('Nothing to order right now'); return; } var cb = new Blob(['\uFEFF' + orderCsv(Pcsv)], {type:'text/csv;charset=utf-8'}), cu = URL.createObjectURL(cb), ca = document.createElement('a'); ca.href = cu; ca.download = 'feeder-order-' + todayStr() + '.csv'; ca.hidden = true; ca.tabIndex = -1; ca.setAttribute('aria-hidden', 'true'); document.body.appendChild(ca); ca.click(); setTimeout(function(){ URL.revokeObjectURL(cu); ca.remove(); }, 500); if(!ex) uExport(false); toast('Order CSV downloaded'); return; }
+    if(act === 'csvOrder'){ var Pcsv = plansNow().active; if(!Pcsv.any){ toast('Nothing to order right now'); return; } var cb = new Blob(['\uFEFF' + orderCsv(Pcsv)], {type:'text/csv;charset=utf-8'}), cu = URL.createObjectURL(cb), ca = document.createElement('a'); ca.href = cu; ca.download = 'feeder-order-' + todayStr() + '.csv'; ca.hidden = true; ca.tabIndex = -1; ca.setAttribute('aria-hidden', 'true'); document.body.appendChild(ca); ca.click(); setTimeout(function(){ URL.revokeObjectURL(cu); ca.remove(); }, 1000); if(!ex) uExport(false); toast('Order CSV downloaded'); return; }
     if(act === 'printOrder'){ if(!plansNow().active.any){ toast('Nothing to order right now'); return; } renderPrint(plansNow().active); if(!ex){ track('order-print'); uExport(false); } window.print(); return; }
     if(act === 'placed'){ var P3 = plansNow().active, items = {}, n3 = 0; P3.rows.forEach(function(r){ if(r.order > 0){ items[r.k] = r.order; n3 += r.order; } }); if(!n3){ toast('Nothing to order right now'); return; }
       var exSnap = JSON.stringify(P3.sup.extra || {}), oid = nid('o');
@@ -1039,7 +1042,7 @@ document.addEventListener('click', function(ev){
   if(t.id === 'btnShare'){ copyText(shareLink()).then(function(ok){ toast(ok ? 'Link copied' : shareLink()); }); if(!lsGet('fo.shared', 0)){ lsSet('fo.shared', Date.now()); track('share-copy'); } uExport(true); return; }
   if(t.id === 'btnBackup'){ if(S.example){ toast('Leave the example first: this saves your own data'); return; }
     var blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'}), url = URL.createObjectURL(blob), l = document.createElement('a');
-    l.href = url; l.download = 'feeder-order-' + todayStr() + '.json'; l.hidden = true; l.tabIndex = -1; l.setAttribute('aria-hidden', 'true'); document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); }, 500); track('backup'); uExport(false); return; }
+    l.href = url; l.download = 'feeder-order-' + todayStr() + '.json'; l.hidden = true; l.tabIndex = -1; l.setAttribute('aria-hidden', 'true'); document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); }, 1000); track('backup'); uExport(false); return; }
   if(t.id === 'btnLic'){ unlock(); return; }
   var buy = t.closest && t.closest('a[data-buy]'); if(buy){ trackOnce('buy-click'); return; }
 });
@@ -1061,6 +1064,7 @@ function copyText(s){
 function fallbackCopy(s){ var ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = false; try{ ok = document.execCommand('copy'); }catch(e){} ta.remove(); return ok; }
 function unlock(){
   var k = ($('licKey').value || '').trim(), note = $('licNote'), btn = $('btnLic');
+  if(!btn || btn.disabled) return;
   if(!k){ note.className = 'note err'; note.textContent = 'Enter the email you paid with, or your gift code.'; return; }
   btn.disabled = true; note.className = 'note'; note.textContent = 'Checking…';
   if(k.indexOf('@') < 0){
@@ -1076,9 +1080,12 @@ function unlock(){
   }, function(){ btn.disabled = false; track('unlock-fail'); gcPlain('unlock-fail-net'); note.className = 'note err'; note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
 }
 if('IntersectionObserver' in window){
-  var BOUGHT = /[?&]bought=1/.test(location.search);
-  var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting && !isPro() && !BOUGHT) whenHuman(function(){ trackOnce('pro-view'); }); }); }, {threshold:0.5});
-  setTimeout(function(){ io.observe($('proSec')); }, 1500);
+  var BOUGHT = /[?&]bought=1/.test(location.search), ioSeen = false;
+  var io = new IntersectionObserver(function(es){ es.forEach(function(en){
+    if(ioSeen || isPro() || BOUGHT){ io.disconnect(); return; }
+    if(en.isIntersecting){ ioSeen = true; io.disconnect(); whenHuman(function(){ trackOnce('pro-view'); }); }
+  }); }, {threshold:0.5});
+  setTimeout(function(){ if(!isPro() && !BOUGHT && !ioSeen) io.observe($('proSec')); }, 1500);
 }
 /* another tab saved: take its data (while the example is on screen, it is what "Back to my own" will show) */
 window.addEventListener('storage', function(e){
@@ -1093,7 +1100,7 @@ if(had && S.eaters.some(eaterOk)){ started = true; if(lastSeen && Date.now() - l
 (function(){ var own = !!had && uOwnAny(S); uDay(own, true); if(own && uGroups(S) > 0) uSize(uGroups(S)); })();   // u-return, and the band of data saved before this visit
 try{ renderAll(); }catch(err){ try{ localStorage.setItem('fo.v1.broken', localStorage.getItem(KEY) || ''); }catch(e){} S = blank(); try{ renderAll(); }catch(e){} toast('Your saved data couldn\'t be read; it was put aside and the page started fresh'); }
 (function(){ try{ localStorage.setItem('fo.probe', '1'); localStorage.removeItem('fo.probe'); }catch(e){ UNSAVED = true; } renderUnsaved(); })();
-if(GC_CODE && !SKIP){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SRC === 'selftest') gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); document.head.appendChild(gs); }
+if(GC_CODE && !SKIP){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SRC === 'selftest') gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); gs.onload = function(){ GC_WAIT = 0; if(GCQ.length && !GCBUSY){ GCBUSY = true; setTimeout(gcDrain, 0); } }; document.head.appendChild(gs); }
 (function(){
   var q = new URLSearchParams(location.search), via = cleanVia(q.get('via')), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   if(via.indexOf('selftest') === 0){   /* every funnel event once as "<event>.<selftest tag>", plus the landing event: checks delivery from a real browser */
@@ -1125,8 +1132,8 @@ if(GC_CODE && !SKIP){ var gs = document.createElement('script'); gs.async = true
     try{ if((get(K) || {}).v === m[1]) localStorage.removeItem(K); }catch(e){}
   }
   if(src()) try{
-    var ac = new AbortController(); setTimeout(function(){ ac.abort(); }, 3000);
-    fetch('https://samsbench.com/data/paid.json', {signal: ac.signal}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ table = j; }).catch(function(){});
+    var ac = new AbortController(), abt = setTimeout(function(){ ac.abort(); }, 3000);
+    fetch('https://samsbench.com/data/paid.json', {signal: ac.signal}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ clearTimeout(abt); table = j; }).catch(function(){ clearTimeout(abt); });
   }catch(e){}
   function swap(e){ try{
     var a = e.button !== 2 && e.target.closest('a'), x = src(), r, was;
