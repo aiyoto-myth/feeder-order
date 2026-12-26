@@ -26,23 +26,28 @@
   --marker:"Permanent Marker", "Comic Sans MS", cursive;
 }
 *{box-sizing:border-box}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip-link{position:absolute;left:12px;top:-60px;z-index:50;background:var(--ink);color:var(--white);border:2px solid var(--white);border-radius:6px;padding:10px 16px;font-weight:700;text-decoration:none}
+.skip-link:focus-visible{top:12px}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--frost);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.45;
   background-image:radial-gradient(circle at 12% 8%, rgba(255,255,255,.75) 0 1.5px, transparent 2px), radial-gradient(circle at 70% 40%, rgba(255,255,255,.6) 0 1px, transparent 1.5px);
   background-size:23px 29px, 37px 31px}
 a{color:var(--ink)}
 button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pro :focus-visible,.exbar :focus-visible,.toast :focus-visible,.btn.dark:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+.file-btn:has(:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
 .wrap{max-width:1060px;margin:0 auto;padding:0 16px 40px}
 header.top{padding:26px 0 8px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between}
 h1{font-family:var(--cond);font-weight:800;font-size:clamp(40px,7vw,64px);line-height:.92;margin:0;letter-spacing:-.5px;text-transform:uppercase}
 h1 small{display:block;font-family:var(--marker);font-weight:400;text-transform:none;font-size:clamp(17px,2.6vw,21px);letter-spacing:0;margin-top:8px;color:var(--ink2);transform:rotate(-1.2deg);transform-origin:left}
 .lede{max-width:46ch;margin:0;font-size:17px}
-.toprow{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
-.btn{display:inline-block;border:2px solid var(--ink);background:var(--white);border-radius:6px;padding:9px 15px;font-weight:700;cursor:pointer;text-decoration:none;line-height:1.2;min-height:44px}
+.toprow{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);background:var(--white);border-radius:6px;padding:9px 15px;font-weight:700;cursor:pointer;text-decoration:none;line-height:1.2;min-height:44px}
 .btn:hover{background:#fff}
 .btn.dark{background:var(--ink);color:var(--white)}
-.btn.small{padding:6px 10px;font-size:14px;min-height:36px;font-weight:600}
-.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn.small{padding:6px 12px;font-size:14px;min-height:38px;font-weight:600}
 .exbar{display:none;background:var(--ink);color:var(--white);border-radius:8px;padding:10px 14px;margin:12px 0;align-items:center;gap:12px;flex-wrap:wrap}
 .exbar.on{display:flex}
 .exbar .btn{background:var(--white);color:var(--ink);border-color:var(--white)}
@@ -70,13 +75,14 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .warnline{color:var(--red);font-weight:700}
 
 /* freezer bags: masking tape + sharpie */
-.bags{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.bag{background:rgba(255,255,255,.7);border:2px dashed #9fb3bd;border-radius:12px 12px 16px 16px;padding:26px 10px 10px;position:relative;min-height:128px}
-.bag .tape{position:absolute;left:12px;right:28px;top:-10px;background:var(--tape);border:1px solid var(--tape2);padding:3px 8px;font-family:var(--marker);font-size:16px;transform:rotate(-1.5deg);box-shadow:0 1px 0 rgba(0,0,0,.15);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bags{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.bag{background:rgba(255,255,255,.78);border:2px dashed #69808c;border-radius:12px 12px 16px 16px;padding:28px 10px 10px;position:relative;min-height:132px}
+.bag .tape{position:absolute;left:12px;right:46px;top:-10px;background:var(--tape);border:1px solid var(--tape2);padding:3px 8px;font-family:var(--marker);font-size:16px;color:var(--sharpie);transform:rotate(-1.5deg);box-shadow:0 1px 0 rgba(0,0,0,.15);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bag .row{display:flex;gap:8px;margin-top:6px}
-.bag .row > div:first-child{flex:0 0 74px}
+.bag .row > div:first-child{flex:0 0 68px}
 .bag .row > div:last-child{flex:1;min-width:0}
-.bag .del{position:absolute;right:6px;top:6px;width:30px;height:30px;border:0;background:transparent;font-size:20px;cursor:pointer;line-height:1}
+.bag .del{position:absolute;right:4px;top:4px;width:38px;height:38px;border:0;border-radius:6px;background:transparent;color:var(--ink);font-size:20px;font-weight:700;cursor:pointer;line-height:1}
+.bag .del:hover{background:rgba(15,30,41,.08)}
 .bag.old{border-color:var(--red);background:var(--red-bg)}
 .bag.first{border-color:var(--amber);background:var(--amber-bg)}
 .bag .age{font-size:13px;font-weight:700;margin:6px 0 0}
@@ -143,21 +149,22 @@ table.ord .why{font-size:13px;display:block;color:var(--red);font-weight:600}
 .eater.off{opacity:1;border-style:dashed;background:#eef1f3}
 
 /* pro + share */
-.pro{background:var(--ink);color:var(--white);border-radius:12px;padding:18px 18px 20px;margin:22px 0}
+.pro{background:var(--ink);color:var(--white);border-radius:12px;padding:20px 20px 22px;margin:22px 0}
 .pro h2{font-family:var(--cond);text-transform:uppercase;font-weight:800;font-size:28px;margin:0 0 6px}
 .pro a{color:var(--white)}
 .pro ul{margin:8px 0 12px;padding-left:20px}
-.pro .plans{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
-.pro .plan{border:2px solid var(--white);border-radius:8px;padding:12px;flex:1 1 220px}
+.pro .plans{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+.pro .plan{border:2px solid var(--white);border-radius:8px;padding:14px;flex:1 1 220px}
 .pro .plan b{font-family:var(--cond);font-size:26px;display:block}
-.pro .plan .btn{background:var(--white);color:var(--ink);border-color:var(--white);margin-top:8px}
+.pro .plan .btn{background:var(--tape);color:var(--sharpie);border-color:var(--tape);margin-top:10px;padding:10px 18px;font-size:17px}
+.pro .plan .btn:hover{background:#f7ecc4}
 .pro input{background:#fff;color:var(--ink)}
 .pro .btn{background:var(--white);color:var(--ink);border-color:var(--white)}
-.prorow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.prorow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid rgba(251,253,254,.25)}
 .prorow > div{flex:1 1 240px}
 .prorow label.f{color:var(--white)}
 .pro .on{font-size:17px}
-.pro .freeNote{font-size:14.5px;opacity:.92;margin:0 0 10px}
+.pro .freeNote{font-size:14.5px;color:var(--white);margin:0 0 10px}
 .pro .err{color:#ffd2c4;font-weight:700}
 .pro .ok{color:#bff0cf;font-weight:700}
 .unsaved{background:var(--red-bg);border:2px solid var(--red);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:15px}
@@ -165,6 +172,7 @@ table.ord .why{font-size:13px;display:block;color:var(--red);font-weight:600}
 .share p{margin:0;flex:1 1 280px}
 footer{margin-top:26px;font-size:14px;max-width:80ch}
 footer p{margin:6px 0}
+footer a{text-underline-offset:3px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:10px 16px;border-radius:8px;font-weight:600;z-index:20;display:none;max-width:90vw}
 .toast.on{display:block}
 .toast button{margin-left:10px;background:var(--white);color:var(--ink);border:0;border-radius:4px;padding:3px 9px;font-weight:700;cursor:pointer}
@@ -176,9 +184,13 @@ footer p{margin:6px 0}
   .eater .sz{grid-column:1 / 3}
   .eater{position:relative}
   .eater .x{position:absolute;top:6px;right:6px}
-  .eater .nm{padding-right:46px}
+  .eater .nm{padding-right:52px}
   .supgrid{grid-template-columns:1fr 1fr}
   .supgrid .nm{grid-column:1 / -1}
+}
+@media (max-width:760px){
+  .btn.small,input[type=text],input[type=number],input[type=date],select,.eater .grow input,.eater .grow select,.tier input{min-height:44px}
+  .iconbtn,.bag .del{min-width:44px;min-height:44px}
 }
 @media (max-width:520px){
   .eater{grid-template-columns:1fr 1fr}
@@ -208,6 +220,7 @@ footer p{margin:6px 0}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="wrap">
 <header class="top">
   <div>
@@ -215,22 +228,23 @@ footer p{margin:6px 0}
   </div>
   <div>
     <p class="lede">List who eats what. See how many of each size to buy, rounded to your supplier's packs, and how many days the freezer has left.</p>
-    <div class="toprow"><button class="btn" type="button" id="btnExample">Load realistic sample</button><a class="btn small" href="#proSec" style="align-self:center">Pro</a></div>
+    <div class="toprow"><button class="btn" type="button" id="btnExample">Load realistic sample</button><a class="btn" href="#proSec">Pro</a></div>
   </div>
 </header>
+<main id="main-content" tabindex="-1">
 <div class="unsaved" id="unsaved" role="alert" hidden><b>This browser isn't saving your data.</b> Private mode or full storage may clear your list when you close the tab — use "Save a backup file" at the bottom to keep a copy.</div>
-<div class="exbar" id="exbar"><span><b>This is a realistic sample collection.</b> Nothing you change here is saved over your own list.</span><button class="btn small" type="button" id="btnLeaveEx">Clear sample / start mine</button></div>
+<div class="exbar" id="exbar" role="status" aria-live="polite"><span><b>This is a realistic sample collection.</b> Nothing you change here is saved over your own list.</span><button class="btn small" type="button" id="btnLeaveEx">Clear sample / start mine</button></div>
 
-<section class="box" id="secEat">
-  <div class="hd"><span class="n">1</span><h2>Who eats what</h2><p>One line per group that eats the same size on the same schedule (e.g. "adult females, 9, medium rat, every 14 days").</p></div>
+<section class="box" id="secEat" aria-labelledby="hEat">
+  <div class="hd"><span class="n">1</span><h2 id="hEat">Who eats what</h2><p>One line per group that eats the same size on the same schedule (e.g. "adult females, 9, medium rat, every 14 days").</p></div>
   <div class="bd"><div class="eaters" id="eaters"></div>
     <div class="actions"><button class="btn" type="button" id="btnAddEater">+ Add a group</button></div>
-    <p class="note" id="eatNote"></p>
+    <p class="note" id="eatNote" aria-live="polite"></p>
   </div>
 </section>
 
-<section class="box" id="secFreezer">
-  <div class="hd"><span class="n">2</span><h2>What's in the freezer</h2><p>One bag per delivery. Bags past your freezer limit turn red; the one to use next turns yellow.</p></div>
+<section class="box" id="secFreezer" aria-labelledby="hFreezer">
+  <div class="hd"><span class="n">2</span><h2 id="hFreezer">What's in the freezer</h2><p>One bag per delivery. Bags past your freezer limit turn red; the one to use next turns yellow.</p></div>
   <div class="bd"><div class="bags" id="bags"></div>
     <div class="actions"><button class="btn" type="button" id="btnAddBag">+ Add a bag</button></div>
     <div class="runway" id="runway" aria-live="polite"></div>
@@ -238,15 +252,15 @@ footer p{margin:6px 0}
   </div>
 </section>
 
-<section class="box" id="secPrice">
-  <div class="hd"><span class="n">3</span><h2>Supplier prices</h2><p>Copy them from the supplier's site: the price for each pack size you'd buy, shipping, and the free-shipping line.</p></div>
+<section class="box" id="secPrice" aria-labelledby="hPrice">
+  <div class="hd"><span class="n">3</span><h2 id="hPrice">Supplier prices</h2><p>Copy them from the supplier's site: the price for each pack size you'd buy, shipping, and the free-shipping line.</p></div>
   <div class="bd"><div id="sups"></div>
     <div class="actions"><button class="btn" type="button" id="btnAddSup">+ Compare another supplier</button></div>
   </div>
 </section>
 
-<section class="box" id="secOrder">
-  <div class="hd"><span class="n">4</span><h2>The order</h2></div>
+<section class="box" id="secOrder" aria-labelledby="hOrder">
+  <div class="hd"><span class="n">4</span><h2 id="hOrder">The order</h2></div>
   <div class="bd">
     <div class="slipwrap">
       <div><div id="slip"></div>
@@ -268,9 +282,10 @@ footer p{margin:6px 0}
 <section class="pro" id="proSec" aria-label="Feeder Order Pro"></section>
 
 <div class="share" id="shareBox"><p>Know someone who orders feeders by the case, or a club that splits a bulk order? Send them the link.</p><button class="btn" type="button" id="btnShare">Copy the link</button></div>
+</main>
 
 <footer>
-  <p>Your collection, freezer and prices stay in this browser. Nothing is sent anywhere. <button class="btn small" type="button" id="btnBackup">Save a backup file</button> <label class="btn small" for="fileRestore" style="display:inline-block">Restore from a file</label><input type="file" id="fileRestore" accept=".json,application/json" hidden></p>
+  <p>Your collection, freezer and prices stay in this browser. Nothing is sent anywhere. <button class="btn small" type="button" id="btnBackup">Save a backup file</button> <label class="btn small file-btn" for="fileRestore">Restore from a file<input type="file" id="fileRestore" class="sr-only" accept=".json,application/json"></label></p>
   <p>Made by Sam at <a href="https://samsbench.com/?via=fo-footer">All tools at samsbench.com</a>, small tools for small shops.</p>
   <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p>
 </footer>
@@ -681,8 +696,8 @@ function renderEaters(){
       + '<div><label class="f" for="ep' + i + '">Each, per feed</label><input type="number" id="ep' + i + '" data-f="per" min="1" step="1" inputmode="numeric" value="' + esc(e.per) + '"></div>'
       + '<div><label class="f" for="ev' + i + '">Every (days)</label><input type="number" id="ev' + i + '" data-f="every" min="1" step="1" inputmode="numeric" value="' + esc(e.every) + '"></div>'
       + '<div class="x"><button class="iconbtn" type="button" data-act="delEater" aria-label="Remove this group">×</button></div>'
-      + '<div class="grow"><span>Last fed</span><input type="date" id="el' + i + '" data-f="lastFed" aria-label="Last fed" value="' + esc(e.lastFed) + '">'
-      + '<span>· moves up to</span><select id="eu' + i + '" data-f="up" aria-label="Moves up to size">' + sizeOptions(e.up).replace('Choose a size', 'no change') + '</select><span>from</span><input type="date" id="eo' + i + '" data-f="upOn" aria-label="Moves up from date" value="' + esc(e.upOn) + '"></div>'
+      + '<div class="grow"><label for="el' + i + '">Last fed</label><input type="date" id="el' + i + '" data-f="lastFed" value="' + esc(e.lastFed) + '">'
+      + '<span aria-hidden="true">·</span><label for="eu' + i + '">moves up to</label><select id="eu' + i + '" data-f="up">' + sizeOptions(e.up).replace('Choose a size', 'no change') + '</select><label for="eo' + i + '">from</label><input type="date" id="eo' + i + '" data-f="upOn" aria-label="Moves up from date" value="' + esc(e.upOn) + '"></div>'
       + '<p class="use">' + useLine(e, off) + '</p>'
       + '</div>';
   });
@@ -754,7 +769,7 @@ function renderSups(force){   /* the price table is only rebuilt when its rows c
       + '<div><label class="f" for="sd' + si + '">Arrives in (days)</label><input type="number" min="0" max="30" id="sd' + si + '" data-sf="days" value="' + esc(s.days) + '"></div>'
       + '<div>' + (si > 0 ? '<button class="iconbtn" type="button" data-act="delSup" aria-label="Remove this supplier">×</button>' : '') + '</div></div>';
     if(sizes.length){
-      h += '<p class="note">How many in a pack, and its price. Sold one at a time? Pack of 1.</p><table class="pt"><thead><tr><th>Size</th><th>Pack · price</th><th>Pack · price</th><th>Pack · price</th></tr></thead><tbody>';
+      h += '<p class="note">How many in a pack, and its price. Sold one at a time? Pack of 1.</p><table class="pt"><thead><tr><th scope="col">Size</th><th scope="col">Pack · price</th><th scope="col">Pack · price</th><th scope="col">Pack · price</th></tr></thead><tbody>';
       sizes.forEach(function(k){
         var tiers = (s.prices[k] || []).slice(0, 3); while(tiers.length < 3) tiers.push({n:'', p:''});
         h += '<tr><td class="sz">' + esc(sizeName(k, S)) + '</td>' + tiers.map(function(t, ti){
@@ -794,7 +809,7 @@ function renderOrder(){
   var until = addDays(t, P.cover - 1);
   h += pend;
   h += '<div class="slip"><h3>' + (live.length ? 'Anything more to order' : 'Order') + (P.sup.name ? ' from ' + esc(P.sup.name) : '') + '</h3><p class="sub">Covers every feeding from today through ' + nice(until, true) + ' (' + S.weeks + ' ' + plural(S.weeks, 'week') + ' + ' + S.spare + ' spare days), after what\'s in the freezer' + (live.length ? ' and on order' : '') + '.</p>';
-  h += '<table class="ord"><thead><tr><th>Size</th><th class="num">Eaten</th><th class="num">Have</th><th class="num">Order</th><th class="num">Cost</th></tr></thead><tbody>';
+  h += '<table class="ord"><thead><tr><th scope="col">Size</th><th scope="col" class="num">Eaten</th><th scope="col" class="num">Have</th><th scope="col" class="num">Order</th><th scope="col" class="num">Cost</th></tr></thead><tbody>';
   P.rows.forEach(function(r){
     var packs = r.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + '), notes = [];
     if(r.over > 0) notes.push(r.over + ' of these won\'t be eaten within ' + months(S.limit));
@@ -809,7 +824,7 @@ function renderOrder(){
   });
   h += '</tbody></table>';
   if(P.any){
-    h += '<div class="tot"><span>Feeders</span><span>' + (P.priced ? money(P.sub) : 'some prices missing') + '</span><span>Shipping' + (P.freeAt > 0 ? ' (free over ' + money(P.freeAt) + ')' : '') + '</span><span>' + (P.ship ? money(P.ship) : P.freeAt > 0 && P.priced ? 'free' : money(0)) + '</span>'
+    h += '<div class="tot" aria-live="polite"><span>Feeders</span><span>' + (P.priced ? money(P.sub) : 'some prices missing') + '</span><span>Shipping' + (P.freeAt > 0 ? ' (free over ' + money(P.freeAt) + ')' : '') + '</span><span>' + (P.ship ? money(P.ship) : P.freeAt > 0 && P.priced ? 'free' : money(0)) + '</span>'
       + (P.priced ? '<span class="big">Total</span><span class="big">' + money(P.total) + '</span>' : '') + '</div>';
     if(P.tip && !P.tip.none) h += '<div class="tip good">Order <b>' + P.tip.n + ' more ' + esc(sizePl(P.tip.k)) + '</b> (' + P.tip.count + ' in all: ' + P.tip.packs.map(function(p){ return p.k + ' × ' + p.n; }).join(' + ') + ') and shipping is free. That\'s ' + money(P.tip.add) + ' more now on feeders you\'d buy later anyway, instead of ' + money(P.tip.saves) + ' shipping; they\'d be eaten by ' + nice(P.tip.useBy, true) + ', inside your ' + S.limit + '-month limit.<br><button class="btn small" type="button" data-act="takeTip">Add them to the order</button></div>';
     else if(P.tip && P.tip.none) h += '<div class="tip warn">You\'re ' + money(P.tip.gap) + ' short of free shipping. Topping up any one size that far would leave food in the freezer past ' + months(S.limit) + '.</div>';
@@ -824,7 +839,7 @@ function renderOrder(){
   var c = '';
   if(S.sups.length > 1){
     if(isPro()){
-      c = '<table><thead><tr><th>Supplier</th><th>Feeders</th><th>Shipping</th><th>Total</th></tr></thead><tbody>' + PL.plans.map(function(p, i){
+      c = '<table><thead><tr><th scope="col">Supplier</th><th scope="col">Feeders</th><th scope="col">Shipping</th><th scope="col">Total</th></tr></thead><tbody>' + PL.plans.map(function(p, i){
         return '<tr' + (p === P ? ' class="best"' : '') + '><td>' + esc(supName(p.sup, i)) + (p === P && PL.plans.length > 1 ? ' (cheapest, shown above)' : '') + '</td><td>' + (p.priced ? money(p.sub) : 'prices missing') + '</td><td>' + (p.any ? money(p.ship) : '') + '</td><td>' + (p.priced && p.any ? money(p.total) : '') + '</td></tr>'; }).join('') + '</tbody></table>';
     } else c = '<div class="tip warn">Comparing suppliers side by side is in <a href="#proSec">Pro</a>. The order above uses ' + esc(supName(S.sups[0], 0)) + '.</div>';
   }
@@ -832,7 +847,7 @@ function renderOrder(){
   /* cost per month, per group */
   var mc = monthlyCost(T, P.sup, t, P), totM = 0, allP = true;
   mc.forEach(function(r){ if(r.cost == null) allP = false; else totM += r.cost; });
-  setHTML($('costs'), mc.length ? '<table><thead><tr><th>Group</th><th class="num">Feeders a month</th><th class="num">Per feeding</th><th class="num">Per month</th></tr></thead><tbody>' + mc.map(function(r){
+  setHTML($('costs'), mc.length ? '<table><thead><tr><th scope="col">Group</th><th scope="col" class="num">Feeders a month</th><th scope="col" class="num">Per feeding</th><th scope="col" class="num">Per month</th></tr></thead><tbody>' + mc.map(function(r){
     return '<tr><td>' + esc(r.e.name || sizeName(sizeKey(r.e.size), S)) + ' (' + esc(r.e.n) + ')</td><td class="num">' + (Math.round(r.perMonth * 10) / 10) + '</td><td class="num">' + (r.perFeed == null ? '?' : money(r.perFeed)) + '</td><td class="num">' + (r.cost == null ? '?' : money(r.cost)) + '</td></tr>'; }).join('')
     + '<tr><td><b>All of them</b>, before shipping, over the next 12 months</td><td></td><td></td><td class="num"><b>' + (allP ? money(totM) : '?') + '</b></td></tr></tbody></table>' : '');
 }
